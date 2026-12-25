@@ -1,0 +1,1462 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="WMS">
+<meta name="theme-color" content="#3B2352">
+<link rel="apple-touch-icon" href="icon180.png">
+<link rel="icon" type="image/png" href="icon180.png">
+<meta name="color-scheme" content="dark">
+<title>Water me, Sacky</title>
+<meta name="claude:search" content="A plant watering tracker laid over a house floor plan drawn to the home's real outer dimensions. Each plant is a dot you drag to where it sits; the dot turns from fine to soon to today as its watering comes due. It has a searchable plant guide of about 250 houseplants with water, light, feeding, humidity and pet notes, a growth photo log per plant with a first-and-latest comparison, feed and mist schedules, a season dial, snooze, undo and backup. Dark desert-dusk look in plum, sand and coral, phone-first. Also called a houseplant care schedule or plant encyclopedia.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=Instrument+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  /* Desert dusk: plum night ground, warm sand ink, coral sun in the header, agave mint for "done". Status colors always come with a word. Single dark theme by choice. */
+  --paper:#2A1B3D;
+  --card:#3A2552;
+  --ink:#FBEBD8;
+  --ink-soft:#F0CDB6;
+  --accent:#FBEBD8;
+  --accent-ink:#2A1B3D;
+  --go:#6FD6C4;
+  --line:#7A5A99;
+  --line-quiet:#5A3F78;
+  --room:#432B5C;
+  --room-line:#9478B3;
+  --wall:#FBEBD8;
+  --ok:#6FD6C4;
+  --soon:#FFC857;
+  --due:#FF6F61;
+  --due-text:#FF8A7D;
+  --due-soft:#2A1B3D;
+  --soon-soft:#2A1B3D;
+  --ok-soft:#2A1B3D;
+  --tip:#4A3066;
+  --display:'Bricolage Grotesque', 'Avenir Next', system-ui, sans-serif;
+  --font:'Instrument Sans', 'Avenir Next', 'Segoe UI', system-ui, sans-serif;
+  /* Layout: one column, phone first; summary, floor plan, selected plant, list, settings. */
+  color-scheme: dark;
+}
+*{box-sizing:border-box;touch-action:manipulation;min-width:0}
+[hidden]{display:none !important}
+html,body{height:100%;margin:0}
+body{background:var(--paper);color:var(--ink);font-family:var(--font);font-size:16px;line-height:1.4;-webkit-text-size-adjust:100%;overflow-x:hidden;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
+.wrap{max-width:560px;margin:0 auto;padding:16px 16px 48px;display:flex;flex-direction:column;gap:24px}
+h1{font-size:16px;font-weight:600;margin:0;color:var(--ink-soft)}
+.today{font-size:26px;font-weight:700;line-height:1.2;margin:4px 0 0;text-wrap:balance}
+.today-list{margin:4px 0 0;font-size:16px;color:var(--ink-soft)}
+.row{display:flex;align-items:center;gap:12px}
+.row.between{justify-content:space-between}
+.row.flow{flex-wrap:wrap}
+label{font-weight:600;font-size:16px}
+select,input[type=text],input[type=date],textarea{font:inherit;font-size:16px;color:var(--ink);background:var(--card);border:1.5px solid var(--line);border-radius:8px;padding:10px 12px;appearance:none;-webkit-appearance:none;max-width:100%;width:100%}
+textarea{min-height:88px;resize:vertical}
+select{background-image:linear-gradient(45deg,transparent 50%,var(--ink) 50%),linear-gradient(135deg,var(--ink) 50%,transparent 50%);background-position:calc(100% - 18px) 50%,calc(100% - 12px) 50%;background-size:6px 6px,6px 6px;background-repeat:no-repeat;padding-right:36px}
+::placeholder{color:var(--ink-soft);opacity:.75}
+select:focus,input:focus,textarea:focus,button:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.floor-pick{width:auto;min-width:140px;flex:1}
+.plan{position:relative;width:100%;background:var(--card);border:1.5px solid var(--line);border-radius:12px;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none}
+.plan svg{position:absolute;inset:0;width:100%;height:100%;display:block}
+.plan svg .outline{fill:#FFFFFF;stroke:var(--wall);stroke-width:.5;stroke-linejoin:round}
+.plan svg .outline.side{fill:var(--room)}
+.plan svg rect.room{fill:var(--room);stroke:var(--room-line);stroke-width:.25}
+.plan svg rect.room.bright{fill:#FFFBEB}
+.plan svg rect.room.low{fill:#E9EEF6}
+.plan svg text{font-family:var(--font);font-size:var(--fs,1.3px);font-weight:600;fill:var(--ink-soft);pointer-events:none}
+.plan svg text.dim{font-size:var(--fs,1.3px);font-weight:500;fill:var(--ink-soft)}
+.plan.editing svg rect.room{stroke:var(--accent);stroke-width:.4;stroke-dasharray:1 .6;cursor:move}
+.plan.editing svg rect.room.sel{fill:#E6EDF8}
+.dot{position:absolute;width:44px;height:44px;margin:-22px 0 0 -22px;border:0;background:transparent;padding:0;cursor:pointer;display:flex;align-items:center;justify-content:center}
+.dot span{display:block;width:22px;height:22px;border-radius:50%;border:3px solid var(--card);box-shadow:0 0 0 1.5px var(--ink-soft);background-size:cover;background-position:center}
+.dot.small span{width:18px;height:18px}
+.dot.large span{width:28px;height:28px}
+.dot.ok span{background-color:var(--ok)}
+.dot.soon span{background-color:var(--soon)}
+.dot.due span{background-color:var(--due)}
+.dot.sel span{box-shadow:0 0 0 3px var(--ink)}
+.dot.ring-soon span{box-shadow:0 0 0 1.5px var(--ink-soft),0 0 0 5px var(--soon-soft),0 0 0 6.5px var(--soon)}
+.dot.ring-due span{box-shadow:0 0 0 1.5px var(--ink-soft),0 0 0 5px var(--due-soft),0 0 0 6.5px var(--due)}
+.dot.sel.ring-soon span,.dot.sel.ring-due span{box-shadow:0 0 0 3px var(--ink),0 0 0 5px var(--card),0 0 0 6.5px var(--ink)}
+.dot.new span{background:#fff;border:3px dashed var(--ink);box-shadow:0 0 0 1.5px var(--ink);width:26px;height:26px}
+.dot.new{z-index:2}
+.dot.drag span{transform:scale(1.25)}
+.dot.drag{z-index:2}
+.plan.editing .dot{pointer-events:none;opacity:.45}
+.handle{position:absolute;width:28px;height:28px;margin:-14px 0 0 -14px;border-radius:6px;background:var(--accent);border:2px solid #fff;box-shadow:0 0 0 1.5px var(--accent);display:none;z-index:3;cursor:nwse-resize}
+.plan.editing .handle{display:block}
+.handle::after{content:"";position:absolute;right:5px;bottom:5px;width:10px;height:10px;border-right:2px solid #fff;border-bottom:2px solid #fff}
+.legend{display:flex;gap:14px;flex-wrap:wrap;font-size:14px;font-weight:500;color:var(--ink-soft)}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:50%;vertical-align:-1px;margin-right:6px}
+.legend .ok i{background:var(--ok)}.legend .soon i{background:var(--soon)}.legend .due i{background:var(--due)}
+.legend .ring i{background:#fff;box-shadow:0 0 0 2px var(--soon);width:8px;height:8px;margin-right:9px;margin-left:2px}
+.hint{min-height:66px;font-size:14px;color:var(--ink-soft);margin:6px 0 0}
+.card{background:var(--card);border:1.5px solid var(--line);border-radius:12px;padding:16px;display:flex;flex-direction:column;gap:12px}
+.card .care:empty{display:none}
+.card .head{display:flex;gap:14px;align-items:flex-start}
+.card .photo{width:72px;height:72px;border-radius:10px;flex:0 0 72px;background:var(--room);border:1.5px solid var(--line);background-size:cover;background-position:center}
+.card .name{font-size:26px;font-weight:700;line-height:1.2;margin:0}
+.card .meta{margin:0;color:var(--ink-soft)}
+/* Reserved heights so a tap on Watered, Not yet, Fed or Keep it never moves the page. */
+.card #dStatus{min-height:28px}
+.card .links{min-height:40px;align-content:flex-start}
+.card #dLog{min-height:20px}
+.tip .row{min-height:40px}
+.tip.kept .row button{visibility:hidden}
+.card .care{margin:0;display:flex;flex-direction:column;gap:6px}
+.card .care div{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:40px}
+.pill{display:inline-block;padding:4px 10px;border-radius:999px;font-weight:600;font-size:14px}
+.pill.ok{background:var(--ok-soft);color:var(--ok)}
+.pill.soon{background:var(--soon-soft);color:var(--soon)}
+.pill.due{background:var(--due-soft);color:var(--due)}
+.tip{background:var(--tip);border-radius:10px;padding:12px 14px;display:flex;flex-direction:column;gap:10px}
+.tip p{margin:0}
+.btn{font:inherit;font-size:16px;font-weight:600;border-radius:10px;padding:14px 18px;border:1.5px solid var(--accent);cursor:pointer;min-height:52px;line-height:1.2;white-space:nowrap}
+.btn.primary{background:var(--accent);color:var(--accent-ink)}
+.btn.secondary{background:transparent;color:var(--accent)}
+.btn.small{min-height:40px;padding:6px 12px;font-size:14px;border-radius:8px}
+.btn.link{background:transparent;border-color:transparent;color:var(--accent);padding:10px 6px;text-decoration:underline;text-underline-offset:3px;min-height:40px}
+.btn.danger{background:transparent;color:var(--due);border-color:var(--due)}
+.btn:active{opacity:.85}
+.btn[disabled]{cursor:default;color:var(--ink);border-color:var(--line);background:var(--tip)}
+.btn.link[disabled]{border-color:transparent;background:transparent;text-decoration-color:var(--line)}
+.actions{display:flex;gap:12px;flex-wrap:wrap;align-items:center}
+.actions .primary{flex:1 1 180px}
+.card .head .btn{flex:0 0 auto;align-self:flex-start}
+.links{display:flex;gap:8px;flex-wrap:wrap}
+.plan-tools{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:0 0 12px}
+.legend{margin-top:0}
+h2{font-size:16px;font-weight:600;margin:0;color:var(--ink-soft)}
+.list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
+.list li{display:grid;grid-template-columns:20px 1fr auto;gap:12px;align-items:center;padding:12px 14px;background:var(--card);border:1.5px solid var(--line);border-radius:10px;cursor:pointer;min-height:56px}
+.list li.sel{border-color:var(--ink)}
+.list li i{width:14px;height:14px;border-radius:50%;display:block}
+.list li i.ok{background:var(--ok)}.list li i.soon{background:var(--soon)}.list li i.due{background:var(--due)}
+.list li b{display:block;font-weight:600}
+.list li small{display:block;font-size:14px;color:var(--ink-soft)}
+.list li .when{font-size:14px;font-weight:600;text-align:right;white-space:nowrap}
+.list li .when.due{color:var(--due)}.list li .when.soon{color:var(--soon)}.list li .when.ok{color:var(--ok)}
+.empty{padding:16px;border:1.5px dashed var(--line);border-radius:10px;color:var(--ink-soft)}
+.sheet{position:fixed;inset:0;background:rgba(27,36,52,.45);display:none;align-items:flex-end;justify-content:center;z-index:10;padding:0}
+.sheet.open{display:flex}
+.sheet form{background:var(--paper);width:100%;max-width:560px;max-height:92dvh;overflow:auto;border-radius:16px 16px 0 0;padding:16px 16px calc(24px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:16px}
+.sheet h2{font-size:22px;color:var(--ink);font-weight:700}
+.field{display:flex;flex-direction:column;gap:6px}
+.field small{font-size:14px;color:var(--ink-soft);min-height:20px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.err{min-height:22px;font-size:14px;font-weight:600;color:var(--due)}
+.note{font-size:14px;color:var(--ink-soft);margin:0}
+.photo-row{display:flex;gap:12px;align-items:center}
+.photo-row .photo{width:64px;height:64px;border-radius:10px;background:var(--room);border:1.5px solid var(--line);background-size:cover;background-position:center;flex:0 0 64px}
+input[type=file]{font:inherit;font-size:16px;max-width:100%}
+.settings{display:flex;flex-direction:column;gap:14px;border:1.5px solid var(--line);border-radius:12px;padding:16px}
+.foot{font-size:14px;color:var(--ink-soft);display:flex;flex-direction:column;gap:8px}
+.foot details summary,.settings details summary{cursor:pointer;font-weight:600;color:var(--accent)}
+.foot ol{margin:8px 0 0;padding-left:20px}
+@media (prefers-reduced-motion: no-preference){ .btn{transition:opacity .1s} }
+
+/* ---------- Desert dusk skin ---------- */
+header.top{position:relative;margin:-16px -16px 0;padding:28px 16px 46px;min-height:184px;background:#3B2352;overflow:hidden}
+header.top .sun{position:absolute;right:14px;bottom:34px;width:124px;height:124px;border-radius:50%;background:#FF8E5E}
+header.top svg{position:absolute;display:block}
+header.top .ridge{left:0;bottom:0;width:100%;height:90px}
+header.top .cactus{right:36px;bottom:0;width:80px;height:124px}
+header.top .ground{left:0;bottom:0;width:100%;height:30px}
+header.top .txt{position:relative;max-width:calc(100% - 136px)}
+h1{font-size:14px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:var(--soon)}
+.today,.card .name,.sheet h2{font-family:var(--display);font-weight:800;letter-spacing:-.01em}
+.today{font-size:30px;line-height:1.08;margin-top:6px}
+.today-list{color:var(--ink);font-weight:500;margin-top:6px}
+header.top .note{color:var(--ink)}
+h2{color:var(--ink);font-family:var(--display);font-weight:800;font-size:20px}
+select,input[type=text],input[type=date],textarea{border-radius:14px}
+::placeholder{color:var(--ink-soft);opacity:1}
+.plan{background:#321F47;border-radius:22px}
+.plan svg .outline.side{fill:#2A1B3D}
+.plan svg rect.room.bright{fill:#6A3F5F}
+.plan svg rect.room.low{fill:#2A1B3D}
+.plan svg text,.plan svg text.dim{fill:var(--ink)}
+.plan.editing svg rect.room.sel{fill:#5A3F78}
+.dot span{border-color:#2A1B3D;box-shadow:none}
+.dot.sel span{box-shadow:0 0 0 3px var(--ink)}
+.dot.ring-soon span{box-shadow:0 0 0 3.5px #2A1B3D,0 0 0 5.5px var(--soon)}
+.dot.ring-due span{box-shadow:0 0 0 3.5px #2A1B3D,0 0 0 5.5px var(--due)}
+.dot.sel.ring-soon span,.dot.sel.ring-due span{box-shadow:0 0 0 3px var(--ink),0 0 0 5px #2A1B3D,0 0 0 6.5px var(--ink)}
+.dot.new span{background:#2A1B3D;border:3px dashed var(--ink);box-shadow:0 0 0 1.5px #2A1B3D}
+.handle{background:var(--ink);border-color:#2A1B3D;box-shadow:0 0 0 1.5px var(--ink)}
+.handle::after{border-color:#2A1B3D}
+.legend{color:var(--ink);font-weight:600}
+.legend .ring i{background:#2A1B3D;box-shadow:0 0 0 2px var(--soon)}
+.card,.settings{border-radius:22px}
+.settings{background:var(--card)}
+.pill.ok{background:var(--ok);color:#2A1B3D}
+.pill.soon{background:var(--soon);color:#2A1B3D}
+.pill.due{background:var(--due);color:#2A1B3D}
+.btn,.btn.small{border-radius:999px}
+.btn.primary{background:var(--go);border-color:var(--go);color:#2A1B3D}
+.btn.danger{color:var(--due-text);border-color:var(--due-text)}
+.btn[disabled]{background:transparent}
+.btn.primary[disabled]{background:var(--tip)}
+.list li{border-radius:16px;border-color:var(--line-quiet)}
+.list li.sel{border-color:var(--ink)}
+.list li .when.due{color:var(--due-text)}
+.err{color:var(--due-text)}
+.sheet{background:rgba(20,10,32,.72)}
+.sheet form{border-radius:22px 22px 0 0}
+.card .photo,.photo-row .photo{border-radius:14px}
+/* ---------- Plant guide and growth log ---------- */
+.sheet .panel{background:var(--paper);width:100%;max-width:560px;height:92dvh;overflow:auto;border-radius:22px 22px 0 0;padding:16px 16px calc(24px + env(safe-area-inset-bottom))}
+.sheet .panel .view{display:flex;flex-direction:column;gap:16px}
+.sheet .panel p{margin:0}
+.more{min-height:40px;gap:8px}
+.wide{grid-column:1 / -1}
+.pick{display:flex;justify-content:space-between;align-items:center;gap:10px;text-align:left;white-space:normal;border-radius:14px;border-color:var(--line);background:var(--card);font-weight:500;width:100%;min-height:48px;padding:10px 14px}
+.pick::after{content:"";flex:none;width:8px;height:8px;margin-right:4px;border-right:2px solid var(--ink);border-bottom:2px solid var(--ink);transform:rotate(-45deg)}
+#fKindNote{min-height:60px}
+.glist li{grid-template-columns:minmax(0,1fr) auto}
+.glist li small{font-style:italic}
+.glist li .when{color:var(--soon)}
+.facts{margin:0;border:1.5px solid var(--line);border-radius:16px;overflow:hidden;background:var(--card)}
+.facts div{display:grid;grid-template-columns:92px minmax(0,1fr);gap:12px;padding:10px 14px;border-bottom:1.5px solid var(--line-quiet)}
+.facts div:last-child{border-bottom:0}
+.facts dt{font-weight:700;color:var(--soon)}
+.facts dd{margin:0}
+.pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.pair figure{margin:0;display:flex;flex-direction:column;gap:6px}
+.ph{background:var(--card) center/cover no-repeat;border:1.5px solid var(--line);border-radius:14px}
+.pair .ph{aspect-ratio:1 / 1}
+.pair figcaption{font-size:14px;font-weight:600}
+.glog{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:12px}
+.glog li{display:grid;grid-template-columns:96px minmax(0,1fr);gap:12px;padding:12px;background:var(--card);border:1.5px solid var(--line-quiet);border-radius:16px}
+.glog .ph{width:96px;height:96px}
+.glog .info{display:flex;flex-direction:column;gap:8px;align-items:flex-start}
+.glog .info b{display:block}
+.glog .info small{display:block;font-size:14px;color:var(--ink-soft)}
+.glog .info input{padding:8px 10px}
+
+/* ---------- iPhone hardening ---------- */
+html{overflow-x:hidden;overscroll-behavior-x:none;background:var(--paper)}
+body{overflow-x:clip;padding-top:0;overflow-wrap:anywhere;-webkit-tap-highlight-color:transparent}
+header.top{padding-top:calc(28px + env(safe-area-inset-top))}
+.wrap{padding-left:max(16px, env(safe-area-inset-left));padding-right:max(16px, env(safe-area-inset-right))}
+/* A finger on the plan scrolls the page up and down; only a dot, or a room while editing, takes the drag. */
+.plan{touch-action:pan-y;-webkit-touch-callout:none}
+.plan .dot,.plan .handle,.plan.editing,.plan.editing *{touch-action:none}
+.sheet form,.sheet .panel{overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+input[type=date]{min-height:46px;text-align:left;display:block}
+input[type=date]::-webkit-date-and-time-value{text-align:left}
+input[type=file]{width:100%;color:var(--ink)}
+.btn{white-space:normal}
+.btn.small{white-space:nowrap}
+.list li .when{white-space:nowrap;overflow-wrap:normal}
+.pill{white-space:nowrap}
+
+/* ---------- Round two: steady heights, scroll lock, save warning ---------- */
+html.locked{overflow:hidden}
+html.busy body{pointer-events:none}
+.card #dStatus{display:flex;flex-direction:column;align-items:flex-start;gap:6px;min-height:58px}
+.card #dLog{min-height:40px}
+.hint{min-height:104px}
+.btn.small.danger{white-space:normal}
+.savewarn{position:fixed;left:0;right:0;bottom:0;z-index:20;margin:0;padding:12px 16px calc(12px + env(safe-area-inset-bottom));background:var(--due);color:#2A1B3D;font-weight:700;font-size:15px}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header class="top">
+    <div class="sun"></div>
+    <svg class="ridge" viewBox="0 0 390 90" preserveAspectRatio="none" aria-hidden="true"><path d="M0 90V50l60-14 40 8 70-26 50 18 60-22 50 12 60-18v82z" fill="#4D2C63"/></svg>
+    <svg class="cactus" viewBox="0 0 80 124" aria-hidden="true"><g fill="none" stroke="#2A1B3D" stroke-width="15" stroke-linecap="round" stroke-linejoin="round"><path d="M40 124V12"/><path d="M40 84H14V56"/><path d="M40 66h24V36"/></g></svg>
+    <svg class="ground" viewBox="0 0 390 30" preserveAspectRatio="none" aria-hidden="true"><path d="M0 30V14l90-10 80 8 90-12 130 10v20z" fill="#2A1B3D"/></svg>
+    <div class="txt">
+      <h1>Water me, Sacky</h1>
+      <p class="today" id="todayLine">Loading…</p>
+      <p class="today-list" id="todayNames"></p>
+      <p class="note" id="seasonNote" style="min-height:20px;margin-top:6px"></p>
+    </div>
+  </header>
+
+  <section>
+    <div class="row between flow" style="margin-bottom:12px">
+      <label for="floor">Floor</label>
+      <select id="floor" class="floor-pick"></select>
+    </div>
+    <div class="plan" id="plan">
+      <svg id="planSvg" aria-hidden="true"></svg>
+      <div id="dots"></div>
+      <div class="handle" id="handle" aria-label="Resize room"></div>
+    </div>
+  </section>
+
+  <section class="card" id="detail" aria-live="polite">
+    <div class="head">
+      <div class="photo" id="dPhoto" hidden></div>
+      <div style="flex:1">
+        <p class="name" id="dName">Tap a plant</p>
+        <p class="meta" id="dMeta">Pick a dot on the plan or a plant in the list below.</p>
+      </div>
+      <button class="btn secondary small" id="editBtn" disabled>Edit</button>
+    </div>
+    <p class="meta" id="dStatus"></p>
+    <div class="care" id="dCare"></div>
+    <div class="actions">
+      <button class="btn primary" id="waterBtn" disabled>Watered</button>
+    </div>
+    <div class="links" id="dLinks"></div>
+    <div class="row flow more">
+      <button class="btn secondary small" id="growBtn" type="button" disabled>Growth log</button>
+      <button class="btn secondary small" id="aboutBtn" type="button" disabled>About this plant</button>
+    </div>
+    <p class="note" id="dLog"></p>
+    <div class="tip" id="nudge" hidden>
+      <p id="nudgeText"></p>
+      <div class="row flow"><button class="btn secondary small" id="nudgeYes">Change it</button><button class="btn secondary small" id="nudgeNo">Keep it</button></div>
+    </div>
+  </section>
+
+  <section>
+    <div class="plan-tools">
+      <button class="btn secondary" id="addBtn">Add plant</button>
+      <button class="btn secondary" id="editRoomsBtn">Edit rooms</button>
+      <button class="btn secondary wide" id="guideBtn" type="button">Plant guide</button>
+    </div>
+    <div class="legend">
+      <span class="due"><i></i>Water today</span>
+      <span class="soon"><i></i>Soon</span>
+      <span class="ok"><i></i>Fine</span>
+      <span class="ring"><i></i>Ring: feed or mist due</span>
+    </div>
+    <p class="hint" id="hint">Drag a dot to move a plant. Walls are the house's real outline; rooms are a starting guess.</p>
+  </section>
+
+  <section>
+    <h2 style="margin-bottom:10px">All plants, soonest first</h2>
+    <ul class="list" id="list"></ul>
+  </section>
+
+  <section class="settings">
+    <h2>Settings</h2>
+    <div class="field">
+      <label for="season">Season</label>
+      <select id="season">
+        <option value="normal">Normal schedules</option>
+        <option value="summer">Phoenix summer: 25% shorter gaps between waterings</option>
+        <option value="winter">Winter: 25% longer gaps between waterings</option>
+      </select>
+      <small>Changes every plant's timing at once. The number you typed per plant stays as it is.</small>
+    </div>
+    <details>
+      <summary>Backup and restore</summary>
+      <div class="field" style="margin-top:10px">
+        <button class="btn secondary small" id="copyBtn" type="button">Copy everything as text</button>
+        <small id="copyMsg">Paste it in a note or a text to yourself. Plants, spots, rooms and every photo are in it.</small>
+        <textarea id="backupBox" placeholder="Paste a backup here to restore it" aria-label="Backup text"></textarea>
+        <button class="btn danger small" id="restoreBtn" type="button">Restore from pasted text</button>
+        <small id="restoreMsg"></small>
+      </div>
+    </details>
+  </section>
+
+  <footer class="foot">
+    <p class="note" id="exampleNote" hidden>These plants are examples. Edit or remove them and add the real ones.</p>
+    <details>
+      <summary>Put this on the iPhone home screen</summary>
+      <ol>
+        <li>Open this page in Safari.</li>
+        <li>Tap the Share button.</li>
+        <li>Tap "Add to Home Screen," then Add.</li>
+      </ol>
+    </details>
+    <p class="note">Everything saves on this phone. Use Backup now and then.</p>
+  </footer>
+</div>
+
+<p class="savewarn" id="saveWarn" role="alert" hidden>Not saved. This phone has no room left, or is blocking storage, so changes will be lost when the app closes. Copy a backup from Settings now.</p>
+
+<div class="sheet" id="sheet">
+  <form id="form" novalidate>
+    <h2 id="formTitle">New plant</h2>
+    <div class="photo-row">
+      <div class="photo" id="fPhotoPreview"></div>
+      <div class="field" style="flex:1">
+        <label for="fPhoto">Photo (optional)</label>
+        <input type="file" id="fPhoto" accept="image/*">
+        <button type="button" class="btn link small" id="fPhotoRemove" style="align-self:flex-start" hidden>Remove photo</button>
+      </div>
+    </div>
+    <div class="field">
+      <label for="fName">Nickname</label>
+      <input type="text" id="fName" placeholder="Sir Leafs-a-Lot" autocomplete="off">
+    </div>
+    <div class="field">
+      <label for="kindBtn">Kind of plant (optional, fills the schedule)</label>
+      <button type="button" class="btn secondary pick" id="kindBtn">Choose a plant</button>
+      <small id="fKindNote"></small>
+    </div>
+    <div class="two">
+      <div class="field">
+        <label for="fLight">Light where it sits</label>
+        <select id="fLight"><option value="low">Low</option><option value="medium">Medium</option><option value="bright">Bright</option></select>
+      </div>
+      <div class="field">
+        <label for="fPot">Pot size</label>
+        <select id="fPot"><option value="small">Small</option><option value="medium">Medium</option><option value="large">Large</option></select>
+      </div>
+    </div>
+    <div class="field">
+      <label for="fEvery">Water every (days)</label>
+      <input type="text" id="fEvery" inputmode="numeric" autocomplete="off" placeholder="7">
+      <small id="fSuggest">Whole number from 1 to 365.</small>
+      <button type="button" class="btn link small" id="fUseSuggest" style="align-self:flex-start" hidden>Use the suggestion</button>
+    </div>
+    <div class="field">
+      <label for="fLast">Last watered</label>
+      <input type="date" id="fLast">
+      <small>Leave blank if you don't remember; it counts as today.</small>
+    </div>
+    <div class="two">
+      <div class="field">
+        <label for="fFert">Feed every (days)</label>
+        <input type="text" id="fFert" inputmode="numeric" autocomplete="off" placeholder="off">
+        <small>Blank means no reminder.</small>
+      </div>
+      <div class="field">
+        <label for="fMist">Mist every (days)</label>
+        <input type="text" id="fMist" inputmode="numeric" autocomplete="off" placeholder="off">
+        <small>Blank means no reminder.</small>
+      </div>
+    </div>
+    <p class="err" id="fErr"></p>
+    <div class="actions">
+      <button type="submit" class="btn primary" id="saveBtn">Save</button>
+      <button type="button" class="btn secondary" id="cancelBtn">Back</button>
+      <button type="button" class="btn danger" id="deleteBtn" hidden>Remove plant</button>
+    </div>
+  </form>
+</div>
+
+<div class="sheet" id="roomSheet">
+  <form id="roomForm" novalidate>
+    <h2>Room</h2>
+    <div class="field">
+      <label for="rName">Name</label>
+      <input type="text" id="rName" autocomplete="off">
+    </div>
+    <div class="field">
+      <label for="rLight">Light in this room</label>
+      <select id="rLight"><option value="low">Low</option><option value="medium">Medium</option><option value="bright">Bright</option></select>
+      <small>New plants dropped here start with this light level.</small>
+    </div>
+    <p class="err" id="rErr"></p>
+    <div class="actions">
+      <button type="submit" class="btn primary">Save</button>
+      <button type="button" class="btn secondary" id="rCancelBtn">Back</button>
+      <button type="button" class="btn danger" id="rDeleteBtn">Remove room</button>
+    </div>
+  </form>
+</div>
+
+<div class="sheet" id="guideSheet">
+  <div class="panel">
+    <div class="view" id="gList">
+      <div class="row between"><h2 id="gTitle">Plant guide</h2><button type="button" class="btn secondary small" id="gBack">Back</button></div>
+      <div class="field"><label for="gSearch">Search by name</label><input type="text" id="gSearch" placeholder="pothos, fern, cactus" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false"></div>
+      <div class="field"><label for="gCat">Type</label><select id="gCat"><option value="">Every type</option></select></div>
+      <p class="note" id="gCount"></p>
+      <ul class="list glist" id="gItems"></ul>
+    </div>
+    <div class="view" id="gEntry" hidden>
+      <div class="row between" style="align-items:flex-start"><h2 id="eName"></h2><button type="button" class="btn secondary small" id="eBack">Back</button></div>
+      <p class="note" id="eLatin" style="font-style:italic"></p>
+      <p id="eNote"></p>
+      <dl class="facts" id="eFacts"></dl>
+      <p class="note">Schedules are starting points for a pot indoors; the app learns the real rhythm from the log. Pet notes are a general guide, so check the ASPCA plant list before trusting one.</p>
+      <div class="actions"><button type="button" class="btn primary" id="eUse">Use this plant</button></div>
+    </div>
+  </div>
+</div>
+
+<div class="sheet" id="growSheet">
+  <div class="panel">
+    <div class="view">
+      <div class="row between" style="align-items:flex-start"><h2 id="grTitle">Growth log</h2><button type="button" class="btn secondary small" id="grBack">Back</button></div>
+      <div class="pair" id="grPair" hidden>
+        <figure><div class="ph" id="grFirst"></div><figcaption id="grFirstCap"></figcaption></figure>
+        <figure><div class="ph" id="grLast"></div><figcaption id="grLastCap"></figcaption></figure>
+      </div>
+      <div class="field">
+        <label for="grFile">Add a photo from today</label>
+        <input type="file" id="grFile" accept="image/*">
+        <small>Stand in the same spot each time and the change is easy to see.</small>
+      </div>
+      <p class="err" id="grErr"></p>
+      <p class="note" id="grCount"></p>
+      <ul class="glog" id="grItems"></ul>
+    </div>
+  </div>
+</div>
+
+<script>
+// ---------- The house (feet, y grows downward, street at the bottom) ----------
+// Outlines are fixed. Rooms are a starting guess and fully editable.
+const FLOORS = [
+  { id:'down', name:'Downstairs',
+    outlines:[
+      { pts:[[0,0],[30,0],[30,32],[18,32],[18,28],[10,28],[10,46],[8,46],[8,47],[2,47],[2,46],[0,46],[0,35],[-2,33],[-2,26],[0,24]], label:'1st floor · 1,092 sq ft' },
+      { pts:[[10,28],[18,28],[18,32],[30,32],[30,52],[10,52]], label:'Garage', side:true },
+      { pts:[[0,-10],[14,-10],[14,0],[0,0]], label:'Covered patio', side:true },
+    ],
+    dims:[ ['30 ft wide',22,-1.2], ['32 ft deep',31.4,16,'v'], ['garage 20 ft',20,53.6] ],
+    rooms:[
+      { id:'family',  name:'Family room',    x:0,  y:0,  w:14, h:10, light:'bright' },
+      { id:'living',  name:'Living room',    x:14, y:0,  w:16, h:14, light:'medium' },
+      { id:'kitchen', name:'Kitchen',        x:0,  y:10, w:14, h:18, light:'medium' },
+      { id:'nook',    name:'Breakfast nook', x:0,  y:24, w:10, h:11, light:'bright' },
+      { id:'hall',    name:'Hall & stairs',  x:14, y:14, w:6,  h:14, light:'low' },
+      { id:'bed3',    name:'Bedroom',        x:20, y:14, w:10, h:12, light:'medium' },
+      { id:'bath1',   name:'Bath',           x:18, y:26, w:12, h:6,  light:'low' },
+      { id:'entry',   name:'Entry',          x:0,  y:35, w:10, h:11, light:'low' },
+    ]},
+  { id:'up', name:'Upstairs',
+    outlines:[ { pts:[[5,0],[20,0],[20,34],[0,34],[0,16],[5,16]], label:'2nd floor · 600 sq ft' } ],
+    dims:[ ['15 ft wide',12.5,-1.2], ['34 ft deep',21.4,17,'v'], ['20 ft wide',10,35.6] ],
+    rooms:[
+      { id:'main',    name:'Main bedroom',   x:5,  y:0,  w:15, h:16, light:'medium' },
+      { id:'mainbath',name:'Main bath',      x:10, y:16, w:10, h:8,  light:'medium' },
+      { id:'closet',  name:'Walk-in closet', x:0,  y:16, w:10, h:8,  light:'low' },
+      { id:'bed2',    name:'Bedroom 2',      x:0,  y:24, w:20, h:10, light:'medium' },
+    ]},
+  { id:'out', name:'Patio & yard',
+    outlines:[
+      { pts:[[-8,-26],[38,-26],[38,10],[-8,10]], label:'Yard', side:true, quiet:true },
+      { pts:[[0,0],[14,0],[14,10],[0,10]], label:'Covered patio' },
+    ],
+    dims:[],
+    rooms:[
+      { id:'patio',   name:'Covered patio',  x:0,  y:0,  w:14, h:10, light:'bright' },
+      { id:'yard',    name:'Yard',           x:-8, y:-26, w:46, h:26, light:'bright' },
+    ]},
+];
+
+// The plant guide. One line per plant: name|latin|type|water every (days)|light L/M/B|feed every (days, 0 = never)|humidity 0-2|pets T toxic, S safe, blank unsure|care level 1-3|note
+const PLANT_ROWS = `
+Golden pothos|Epipremnum aureum|V|7|M|30|0|T|1|Leaves droop and curl a little when thirsty. Fine in low to bright light.
+Marble queen pothos|Epipremnum aureum 'Marble Queen'|V|8|B|30|0|T|1|Needs brighter light than plain pothos to keep its white marbling.
+Neon pothos|Epipremnum aureum 'Neon'|V|7|M|30|0|T|1|Lime leaves fade in dim rooms. Droops when thirsty and bounces back.
+Satin pothos|Scindapsus pictus|V|8|M|30|1|T|1|Silver-spotted leaves curl inward when thirsty. Let the top inch dry.
+Heartleaf philodendron|Philodendron hederaceum|V|7|M|30|0|T|1|Forgiving trailer. Yellow lower leaves mean too much water.
+Philodendron Brasil|Philodendron hederaceum 'Brasil'|V|7|M|30|0|T|1|Yellow-striped heartleaf. Stripes fade in low light.
+Velvet philodendron|Philodendron micans|V|7|M|30|1|T|2|Velvety bronze leaves. Likes humidity and even moisture.
+Monstera adansonii|Monstera adansonii|V|7|B|30|1|T|2|Swiss cheese vine. Give it a pole and bright indirect light.
+Mini monstera|Rhaphidophora tetrasperma|V|7|B|30|1|T|2|Fast climber. Leaves droop when dry; water when the top inch is dry.
+Arrowhead vine|Syngonium podophyllum|V|7|M|30|1|T|1|Wilts when thirsty and recovers fast. Pinch it to keep it bushy.
+English ivy|Hedera helix|V|6|M|30|1|T|2|Likes cool rooms and steady moisture. Dry air invites spider mites.
+Swedish ivy|Plectranthus verticillatus|V|6|M|30|0|S|1|Quick, glossy trailer. Pinch tips often for a fuller plant.
+Grape ivy|Cissus rhombifolia|V|8|M|30|0|S|1|Tough climber for medium light. Let the top inch dry out.
+Creeping fig|Ficus pumila|V|5|M|30|1|T|2|Tiny leaves crisp fast if it dries out. Keep it evenly moist.
+String of pearls|Curio rowleyanus|V|12|B|60|0|T|3|Pearls shrivel when thirsty. Rots easily if kept wet.
+String of hearts|Ceropegia woodii|V|12|B|60|0|S|2|Leaves go soft and flat when thirsty. Let it dry between drinks.
+String of dolphins|Curio peregrinus|V|12|B|60|0|T|2|Dolphin leaves flatten when thirsty. Bright light keeps the shape.
+String of bananas|Curio radicans|V|12|B|60|0|T|1|The easiest of the string plants. Soak, then let it dry fully.
+String of turtles|Peperomia prostrata|V|10|M|60|1|S|2|Tiny shell-patterned leaves. Shallow roots, so water lightly.
+Burro's tail|Sedum morganianum|V|14|B|60|0|S|2|Leaves drop at a touch, so pick a spot and leave it there.
+Inch plant|Tradescantia zebrina|V|6|B|30|0|T|1|Purple and silver stripes. Gets leggy; pinch and replant the cuttings.
+Purple heart|Tradescantia pallida|V|7|B|30|0|T|1|Deep purple in strong light, green in shade. Very forgiving.
+Wax plant|Hoya carnosa|V|10|B|30|1|S|1|Let it dry between drinks. Never cut the old flower spurs.
+Sweetheart hoya|Hoya kerrii|V|12|B|60|0|S|1|Thick heart leaves store water. Slow grower; water sparingly.
+Hoya linearis|Hoya linearis|V|8|B|30|2|S|3|Soft needle leaves. Likes cooler air and more humidity than other hoyas.
+Lipstick plant|Aeschynanthus radicans|V|7|B|30|1|S|2|Red tube flowers in bright light. Keep lightly moist while blooming.
+Goldfish plant|Nematanthus gregarius|V|7|B|30|1|S|2|Orange fish-shaped blooms. Likes bright light and humid air.
+Jasmine|Jasminum polyanthum|V|5|B|14|1|S|2|Needs cool nights to set buds. Keep moist while it flowers.
+Mistletoe cactus|Rhipsalis baccifera|V|8|M|30|1|S|1|A jungle cactus. Wants more water and less sun than desert cacti.
+Sweet potato vine|Ipomoea batatas|V|3|B|14|0|T|1|Thirsty and fast. Wilts dramatically, then recovers after a drink.
+Monstera|Monstera deliciosa|F|7|B|30|1|T|1|Water when the top two inches are dry. Leaves droop and curl when thirsty.
+Thai constellation monstera|Monstera deliciosa 'Thai Constellation'|F|8|B|30|1|T|3|Cream speckles burn in direct sun. Rots if kept wet, so err dry.
+Snake plant|Dracaena trifasciata|F|14|L|60|0|T|1|Let it dry out fully. Soft, wrinkled leaves mean too much water.
+Cylinder snake plant|Dracaena angolensis|F|18|M|60|0|T|1|Round spear leaves. Water even less often than a flat snake plant.
+ZZ plant|Zamioculcas zamiifolia|F|18|L|60|0|T|1|Nearly unkillable. Water only when fully dry; yellow leaves mean too much.
+Raven ZZ|Zamioculcas zamiifolia 'Raven'|F|18|L|60|0|T|1|New growth is lime green and turns black. Same care as a ZZ.
+Peace lily|Spathiphyllum wallisii|F|5|L|30|1|T|1|Wilts flat when thirsty and springs back within hours of a drink.
+Chinese evergreen|Aglaonema commutatum|F|9|L|30|1|T|1|Tolerant of low light. Water when the top inch is dry.
+Pink aglaonema|Aglaonema 'Lady Valentine'|F|9|M|30|1|T|1|Pink leaves need more light than green ones to hold their color.
+Dumb cane|Dieffenbachia seguine|F|7|M|30|1|T|1|Droops when dry. The sap irritates skin and mouths, so wash hands.
+Cast iron plant|Aspidistra elatior|F|12|L|60|0|S|1|Survives dim corners and neglect. Slow; do not overwater.
+Spider plant|Chlorophytum comosum|F|7|M|30|0|S|1|Brown tips usually mean tap-water minerals, not thirst.
+Rubber plant|Ficus elastica|T|10|B|30|0|T|1|Let the top inch dry. Dropping leaves mean too wet or recently moved.
+Calathea orbifolia|Goeppertia orbifolia|F|5|M|30|2|S|3|Big striped leaves crisp in dry air. Use filtered water.
+Rattlesnake plant|Goeppertia insignis|F|5|M|30|2|S|2|The most forgiving calathea. Leaves curl when thirsty.
+Calathea medallion|Goeppertia veitchiana|F|5|M|30|2|S|3|Leaves fold up at night. Brown edges mean dry air or tap water.
+Pinstripe calathea|Goeppertia ornata|F|5|M|30|2|S|3|Pink pinstripes fade in bright sun. Keep evenly moist.
+Peacock plant|Goeppertia makoyana|F|5|M|30|2|S|3|Feather-patterned leaves. Wants humidity and filtered water.
+Velvet calathea|Goeppertia warszewiczii|F|5|M|30|2|S|3|Velvety leaves with maroon backs. Never let it dry out fully.
+White fusion calathea|Goeppertia 'White Fusion'|F|5|M|30|2|S|3|The fussiest calathea. Needs high humidity and gentle light.
+Prayer plant|Maranta leuconeura|F|5|M|30|2|S|2|Leaves fold up at night like praying hands. Keep lightly moist.
+Stromanthe Triostar|Stromanthe sanguinea 'Triostar'|F|5|B|30|2|S|3|Pink, cream and green leaves. Crisps quickly in dry air.
+Never-never plant|Ctenanthe burle-marxii|F|6|M|30|2|S|2|Fishbone-striped cousin of the prayer plant. Curls when thirsty.
+Baby rubber plant|Peperomia obtusifolia|F|10|M|60|0|S|1|Thick leaves hold water. Let it dry halfway between drinks.
+Watermelon peperomia|Peperomia argyreia|F|8|M|60|1|S|2|Leaves droop when thirsty. Rots if the soil stays wet.
+Ripple peperomia|Peperomia caperata|F|8|M|60|1|S|1|Crinkled leaves. Water from below to keep the crown dry.
+Peperomia Hope|Peperomia 'Hope'|F|9|M|60|0|S|1|Round trailing leaves. Let the top half of the soil dry.
+Chinese money plant|Pilea peperomioides|F|7|B|30|0|S|1|Rotate it weekly so it grows evenly. Droops when thirsty.
+Aluminum plant|Pilea cadierei|F|6|M|30|1|S|1|Silver-splashed leaves. Pinch the tips to keep it compact.
+Friendship plant|Pilea involucrata|F|5|M|30|2|S|2|Quilted bronze leaves. Happiest in a humid spot or terrarium.
+Nerve plant|Fittonia albivenis|F|4|M|30|2|S|2|Faints when dry and recovers within an hour of watering.
+Polka dot plant|Hypoestes phyllostachya|F|4|B|30|1|S|1|Pinch often or it gets leggy. Colors fade in low light.
+Baby tears|Soleirolia soleirolii|F|3|M|30|2|S|2|A mat of tiny leaves that must never dry out.
+Alocasia Polly|Alocasia amazonica 'Polly'|F|6|B|30|2|T|3|Drops leaves when unhappy and may rest in winter. Do not give up on it.
+Alocasia zebrina|Alocasia zebrina|F|6|B|30|2|T|3|Zebra-striped stems. Wants warmth, humidity and even moisture.
+Elephant ear|Colocasia esculenta|F|3|B|14|1|T|2|Huge leaves and a big thirst. Can stand wet feet in summer.
+Caladium|Caladium bicolor|F|5|M|14|2|T|2|Dies back to its bulb in winter. Keep the bulb dry and wait for spring.
+Philodendron Birkin|Philodendron 'Birkin'|F|8|B|30|1|T|1|White pinstripes need bright indirect light to stay sharp.
+Pink Princess philodendron|Philodendron erubescens 'Pink Princess'|F|8|B|30|1|T|2|Pink patches need bright light. Prune back to a pink leaf if it goes green.
+Philodendron Xanadu|Thaumatophyllum xanadu|F|8|M|30|1|T|1|Compact and bushy. Water when the top inch is dry.
+Tree philodendron|Thaumatophyllum bipinnatifidum|F|7|B|30|1|T|1|Gets large. Droops when thirsty; yellow leaves mean too wet.
+Philodendron gloriosum|Philodendron gloriosum|F|8|M|30|2|T|3|A crawler, not a climber. Give it a long pot and humid air.
+Homalomena|Homalomena rubescens|F|7|M|30|1|T|1|Heart leaves that tolerate low light. Keep it away from cold drafts.
+Croton|Codiaeum variegatum|F|6|B|30|1|T|2|Drops leaves when moved or dry. Bright light keeps the colors.
+Coleus|Coleus scutellarioides|F|4|B|14|0|T|1|Wilts fast when dry. Pinch off flower spikes to keep leaves coming.
+Rex begonia|Begonia rex|F|6|M|30|2|T|3|Painted leaves. Water the soil, never the leaves, to avoid mildew.
+Polka dot begonia|Begonia maculata|F|6|B|30|1|T|2|Silver dots with red backs. Let the top inch dry out.
+Angel wing begonia|Begonia coccinea|F|6|B|30|1|T|1|Cane begonia with hanging flower clusters. Easy in bright light.
+Purple shamrock|Oxalis triangularis|F|6|B|30|0|T|1|Leaves fold at night. If it collapses it is resting; water less and wait.
+Ti plant|Cordyline fruticosa|F|6|B|30|1|T|2|Brown tips come from fluoride in tap water. Use filtered.
+Dragon tree|Dracaena marginata|F|10|M|60|0|T|1|Let the top half dry out. Tolerates lower light than most trees.
+Corn plant|Dracaena fragrans|F|10|M|60|0|T|1|Brown tips come from tap water. Very tolerant of low light.
+Dracaena Lemon Lime|Dracaena fragrans 'Lemon Lime'|F|10|M|60|0|T|1|Neon stripes hold best in medium to bright light.
+Song of India|Dracaena reflexa|F|10|B|60|0|T|2|Yellow-edged leaves. Let the top inch dry between drinks.
+Lucky bamboo|Dracaena sanderiana|F|7|M|60|0|T|1|In water, change it weekly and use filtered. Yellow stalks will not recover.
+Umbrella tree|Heptapleurum arboricola|F|8|B|30|0|T|1|Leggy in low light. Let it dry out a little between waterings.
+Ming aralia|Polyscias fruticosa|F|8|B|30|2||3|Drops leaves if it is cold, dry or moved. Likes warmth and humidity.
+False aralia|Plerandra elegantissima|F|7|B|30|2||3|Lacy dark leaves. Hates drafts and being moved.
+Japanese aralia|Fatsia japonica|F|6|M|30|1||1|Big glossy hand-shaped leaves. Prefers cooler rooms.
+Persian shield|Strobilanthes dyerianus|F|5|B|30|2||2|Metallic purple leaves. Pinch it back to keep it full.
+Oyster plant|Tradescantia spathacea|F|8|B|30|0|T|1|Green tops, purple undersides. Let it dry out between drinks.
+Fiddle leaf fig|Ficus lyrata|T|7|B|30|1|T|3|Brown edges from underwatering, brown spots from overwatering. Keep it in one spot.
+Weeping fig|Ficus benjamina|T|7|B|30|0|T|2|Drops leaves when moved, then regrows. Keep its spot and schedule steady.
+Ficus Audrey|Ficus benghalensis|T|8|B|30|0|T|2|Easier than a fiddle leaf. Let the top two inches dry.
+Money tree|Pachira aquatica|T|10|M|30|1|S|1|Water deeply, then wait until mostly dry. Yellow leaves mean too much.
+Bird of paradise|Strelitzia reginae|T|7|B|14|1|T|2|Big drinker in summer. Leaves curl when dry and split naturally.
+White bird of paradise|Strelitzia nicolai|T|7|B|14|1|T|2|Grows to the ceiling. Needs the brightest spot in the house.
+Norfolk Island pine|Araucaria heterophylla|T|7|B|30|2||2|Likes bright light and humid air. Lost lower branches do not grow back.
+Olive tree|Olea europaea|T|8|B|30|0||2|Needs hours of direct sun. Let it dry between deep waterings.
+Meyer lemon tree|Citrus x meyeri|T|6|B|14|1|T|3|Needs direct sun. Feed often; yellow leaves mean it is hungry.
+Calamondin orange|Citrus x microcarpa|T|6|B|14|1|T|2|The easiest indoor citrus. Keep it in your sunniest window.
+Banana plant|Musa acuminata|T|4|B|14|2|S|2|Very thirsty and hungry in summer. Torn leaves are normal.
+Yucca|Yucca gigantea|T|14|B|60|0|T|1|Desert tough. Water only when the soil is dry most of the way down.
+Avocado tree|Persea americana|T|6|B|30|1|T|2|Pinch the top to make it branch. Brown tips mean salt from tap water.
+Coffee plant|Coffea arabica|T|5|M|30|2|T|2|Droops hard when thirsty. Likes bright shade and humid air.
+Bay laurel|Laurus nobilis|T|8|B|30|0|T|1|Slow kitchen tree. Let the top inch dry; pick leaves for cooking.
+Fig tree|Ficus carica|T|5|B|14|0|T|2|Drops its leaves in winter and rests. Water much less until spring.
+Areca palm|Dypsis lutescens|P|6|B|30|2|S|2|Keep lightly moist. Brown tips mean dry air or tap water.
+Parlor palm|Chamaedorea elegans|P|8|L|30|1|S|1|The classic low-light palm. Let the top inch dry out.
+Majesty palm|Ravenea rivularis|P|4|B|14|2|S|3|A river palm. Wants lots of water, food and humidity.
+Kentia palm|Howea forsteriana|P|9|M|30|1|S|1|Elegant and tolerant. Never let it sit in water.
+Cat palm|Chamaedorea cataractarum|P|5|B|30|2|S|2|Likes steady moisture. Dry soil gives brown tips quickly.
+Lady palm|Rhapis excelsa|P|8|M|30|1|S|1|Fan leaves on bamboo-like canes. Handles low light well.
+Bamboo palm|Chamaedorea seifrizii|P|7|M|30|1|S|1|Tall and airy. Keep lightly moist, not soggy.
+Ponytail palm|Beaucarnea recurvata|P|18|B|60|0|S|1|Stores water in its swollen base. Forget about it for weeks.
+Sago palm|Cycas revoluta|P|12|B|60|0|T|2|Every part is very poisonous to pets. Let it dry between waterings.
+Pygmy date palm|Phoenix roebelenii|P|7|B|30|1|S|2|Sharp spines at the base of each frond. Keep evenly moist.
+Chinese fan palm|Livistona chinensis|P|8|B|30|1|S|1|Wide fan leaves. More forgiving of dry air than most palms.
+European fan palm|Chamaerops humilis|P|10|B|30|0||1|Tough, sun-loving and slow. Good on a bright patio.
+Boston fern|Nephrolepis exaltata|R|3|M|30|2|S|2|Wants steady moisture and humidity. Crispy fronds mean it dried out.
+Maidenhair fern|Adiantum raddianum|R|2|M|30|2|S|3|Never let it dry out, not even once. A bathroom window is ideal.
+Bird's nest fern|Asplenium nidus|R|6|M|30|2|S|1|Water around the edge, not into the center rosette.
+Staghorn fern|Platycerium bifurcatum|R|7|B|30|2|S|2|Soak the root ball when it feels light. The brown shield leaves are normal.
+Rabbit's foot fern|Davallia fejeensis|R|5|M|30|2|S|2|Fuzzy rhizomes creep over the pot. Mist them; do not bury them.
+Kimberly queen fern|Nephrolepis obliterata|R|4|M|30|1|S|1|Tidier and tougher than a Boston fern. Handles drier air.
+Button fern|Pellaea rotundifolia|R|6|M|30|1|S|2|Round leaflets. Prefers to dry slightly, unlike most ferns.
+Lemon button fern|Nephrolepis cordifolia 'Duffii'|R|4|M|30|2|S|1|Small and forgiving. Smells faintly of lemon when brushed.
+Holly fern|Cyrtomium falcatum|R|6|L|30|1|S|1|Leathery fronds that cope with dry air and low light.
+Blue star fern|Phlebodium aureum|R|6|M|30|1||1|Blue-green wavy fronds. Water around the fuzzy rhizome, not on it.
+Crocodile fern|Microsorum musifolium|R|5|M|30|2||2|Scaly-patterned fronds. Wants warmth and humid air.
+Silver lace fern|Pteris ensiformis|R|4|M|30|2||2|Delicate silver-centered fronds. Keep evenly moist.
+Asparagus fern|Asparagus setaceus|R|5|M|30|1|T|1|Not a true fern. Drops needles when it dries out.
+Foxtail fern|Asparagus densiflorus 'Myersii'|R|7|B|30|0|T|1|Plume-shaped stems. Tuber roots store water, so it forgives a miss.
+Aloe vera|Aloe vera|S|18|B|60|0|T|1|Thin, curled leaves mean thirsty; mushy means too wet.
+Jade plant|Crassula ovata|S|14|B|60|0|T|1|Wrinkled, soft leaves mean thirsty. Lives for decades.
+Echeveria|Echeveria elegans|S|14|B|60|0|S|1|Stretches tall when it needs more sun. Water the soil, not the rosette.
+Zebra haworthia|Haworthiopsis attenuata|S|14|M|60|0|S|1|Handles lower light than most succulents. Let it dry fully.
+Hens and chicks|Sempervivum tectorum|S|14|B|60|0|S|1|The mother rosette dies after flowering; the chicks carry on.
+Panda plant|Kalanchoe tomentosa|S|14|B|60|0|T|1|Fuzzy leaves hate being wet. Water at the soil only.
+Paddle plant|Kalanchoe luciae|S|14|B|60|0|T|1|Flat paddles blush red in strong sun.
+Mother of thousands|Kalanchoe daigremontiana|S|12|B|60|0|T|1|Drops baby plants everywhere. Keep it away from other pots.
+Ghost plant|Graptopetalum paraguayense|S|14|B|60|0|S|1|Pale rosettes on trailing stems. Fallen leaves root where they land.
+Living stones|Lithops|S|21|B|0|0|S|3|Do not water at all in summer or deep winter. Overwatering bursts them.
+Agave|Agave americana|S|21|B|60|0|T|1|Sharp tips and irritating sap. Thrives on neglect and sun.
+Gasteria|Gasteria carinata|S|14|M|60|0|S|1|Tongue-shaped leaves. Fine in less light than most succulents.
+Crown of thorns|Euphorbia milii|S|10|B|30|0|T|1|Blooms nearly year-round in sun. The milky sap irritates skin.
+Pencil cactus|Euphorbia tirucalli|S|14|B|60|0|T|1|Not a cactus. The sap is a strong irritant, so wear gloves to prune.
+African milk tree|Euphorbia trigona|S|14|B|60|0|T|1|Fast, upright and spiny. Irritating white sap.
+Elephant bush|Portulacaria afra|S|12|B|60|0|S|1|Looks like a small-leaved jade. Leaves wrinkle when thirsty.
+Aeonium|Aeonium arboreum|S|10|B|60|0||2|Grows in winter and rests in summer heat. Water less when rosettes close.
+Stonecrop|Sedum rubrotinctum|S|14|B|60|0|S|1|Jelly-bean leaves turn red in sun. Soak, then dry completely.
+Desert rose|Adenium obesum|S|10|B|30|0|T|2|Swollen trunk and pink flowers. Keep dry when leafless in winter.
+Bear's paw|Cotyledon tomentosa|S|12|B|60|0|T|2|Fuzzy paws with red claws. Drops leaves if overwatered.
+Moonstones|Pachyphytum oviferum|S|14|B|60|0||2|Plump pastel leaves. Handle little; the powder coating rubs off.
+Tiger jaws|Faucaria tigrina|S|14|B|60|0||1|Toothy leaves and yellow fall flowers. Needs strong light.
+Baby toes|Fenestraria rhopalophylla|S|14|B|60|0||2|Little windowed tips. Rots easily; water lightly.
+Madagascar palm|Pachypodium lamerei|S|12|B|60|0|T|2|Spiny trunk with a leafy top. Drops leaves in winter; keep it dry then.
+Blue chalksticks|Curio repens|S|14|B|60|0|T|1|Powder-blue fingers. Needs lots of sun to stay compact.
+Christmas cactus|Schlumbergera x buckleyi|C|8|M|30|1|S|1|A jungle cactus. Cool nights and long darkness in fall set the buds.
+Thanksgiving cactus|Schlumbergera truncata|C|8|M|30|1|S|1|Pointed stem edges. Do not move it once buds form or they drop.
+Easter cactus|Rhipsalidopsis gaertneri|C|8|M|30|1|S|2|Blooms in spring. Likes a cool, drier rest over winter.
+Fishbone cactus|Disocactus anguliger|C|9|M|30|1|S|1|Zigzag stems. Water when the top half of the soil is dry.
+Orchid cactus|Epiphyllum oxypetalum|C|9|B|30|1|S|2|Huge night flowers. Give it a cool, dry winter to bloom.
+Bunny ear cactus|Opuntia microdasys|C|21|B|60|0||1|No long spines, but the fuzzy dots are tiny barbs. Do not touch.
+Prickly pear|Opuntia ficus-indica|C|21|B|60|0||1|Full sun. In the ground it needs almost no water once established.
+Golden barrel cactus|Echinocactus grusonii|C|21|B|60|0||1|Leans toward the sun, so turn the pot. Barely water in winter.
+Moon cactus|Gymnocalycium mihanovichii|C|14|B|60|0||2|The bright top is grafted and short-lived. Bright shade, not harsh sun.
+Old man cactus|Cephalocereus senilis|C|21|B|60|0||2|White hair hides sharp spines. Keep it very dry in winter.
+Pincushion cactus|Mammillaria|C|18|B|60|0||1|Rings of flowers in spring after a cool, dry winter.
+Star cactus|Astrophytum asterias|C|21|B|60|0||2|Spineless and slow. Very prone to rot; water sparingly.
+Fairy castle cactus|Acanthocereus tetragonus|C|18|B|60|0||1|Clusters of little towers. Slow and undemanding.
+Peruvian apple cactus|Cereus repandus|C|18|B|60|0||1|Tall blue-green columns. Good in a sunny corner or patio.
+Dragon fruit cactus|Selenicereus undatus|C|9|B|30|0||2|A climbing cactus. Needs a strong post, sun and regular water.
+Rat tail cactus|Aporocactus flagelliformis|C|10|B|30|0||1|Long trailing stems for a hanging pot. Pink spring flowers.
+Blue torch cactus|Pilosocereus pachycladus|C|18|B|60|0||1|Sky-blue columns. Full sun keeps the color.
+Saguaro|Carnegiea gigantea|C|30|B|0|0||2|Extremely slow. In a pot, water monthly in summer and almost never in winter.
+Organ pipe cactus|Stenocereus thurberi|C|30|B|0|0||1|A Sonoran native for the yard. Protect it from frost.
+Totem pole cactus|Lophocereus schottii monstrosus|C|30|B|0|0||1|Smooth, knobby and spineless. A favorite in Arizona yards.
+Moth orchid|Phalaenopsis|B|7|M|14|1|S|1|Water the roots, not the crown. Silver roots mean thirsty, green means fine.
+Dendrobium orchid|Dendrobium nobile|B|7|B|14|1|S|2|Needs brighter light than a moth orchid and a cool, drier winter.
+Dancing lady orchid|Oncidium|B|6|B|14|1|S|2|Wrinkled bulbs mean thirsty. Sprays of small yellow flowers.
+Cymbidium orchid|Cymbidium|B|6|B|14|0|S|2|Needs cool fall nights to bloom. Good on a patio in mild months.
+African violet|Saintpaulia ionantha|B|6|M|14|1|S|2|Water from below with room-temperature water. Wet leaves spot.
+Anthurium|Anthurium andraeanum|B|7|B|30|2|T|2|Glossy red hearts last for months. Let the top inch dry.
+Bromeliad|Guzmania lingulata|B|10|M|60|1|S|1|Keep a little water in the center cup. The mother fades after blooming; pups follow.
+Urn plant|Aechmea fasciata|B|10|B|60|1|S|1|Silver vase with a pink flower spike. Refresh the cup water weekly.
+Flaming Katy|Kalanchoe blossfeldiana|B|12|B|30|0|T|1|A flowering succulent. Let it dry between drinks; snip spent blooms.
+Cyclamen|Cyclamen persicum|B|5|M|14|0|T|2|Water from below. It rests in summer; keep it cool and barely moist.
+Amaryllis|Hippeastrum|B|7|B|14|0|T|1|After blooming keep the leaves growing, then rest the bulb dry in fall.
+Poinsettia|Euphorbia pulcherrima|B|6|B|30|0|T|2|Hates drafts and wet feet. Take off the foil wrap so it can drain.
+Gardenia|Gardenia jasminoides|B|5|B|14|2|T|3|Buds drop if it is dry, moved or chilled. Wants acidic soil.
+Hibiscus|Hibiscus rosa-sinensis|B|3|B|14|1||2|Each flower lasts a day. Needs full sun and daily water in summer heat.
+Geranium|Pelargonium x hortorum|B|7|B|14|0|T|1|Let it dry between drinks. Deadhead for more flowers.
+Wax begonia|Begonia semperflorens|B|5|B|14|0|T|1|Blooms nonstop in bright light. Let the surface dry out.
+Cape primrose|Streptocarpus|B|6|M|14|1|S|2|An African violet cousin. Wilts when dry and recovers quickly.
+Gloxinia|Sinningia speciosa|B|5|B|14|1|S|2|Velvet bells. Dies back to a tuber after blooming; rest it dry.
+Easter lily|Lilium longiflorum|B|5|B|14|0|T|1|Deadly to cats, even the pollen. Keep moist and cool while blooming.
+Calla lily|Zantedeschia aethiopica|B|4|B|14|1|T|2|Keep moist while growing. Let it die back and rest after flowering.
+Clivia|Clivia miniata|B|10|M|30|0|T|1|Needs a cool, dry winter rest to bloom. Likes being root-bound.
+Hydrangea|Hydrangea macrophylla|B|2|B|14|1|T|2|Wilts the moment it dries. Soak the whole pot to revive it.
+Azalea|Rhododendron simsii|B|3|B|14|1|T|3|Never let it dry out. Keep it cool to make the blooms last.
+Bougainvillea|Bougainvillea glabra|B|7|B|14|0||1|Blooms best when a little dry and root-bound. Full sun; has thorns.
+Plumeria|Plumeria rubra|B|7|B|14|0|T|2|Drops its leaves in winter; stop watering until spring.
+Mandevilla|Mandevilla sanderi|B|4|B|14|1||2|Trumpet flowers on a twining vine. Give it a trellis and sun.
+Lantana|Lantana camara|B|5|B|30|0|T|1|Loves heat and sun. The berries are poisonous.
+Gerbera daisy|Gerbera jamesonii|B|4|B|14|0|S|2|Water at the soil; a wet crown rots. Needs bright light to rebloom.
+Chrysanthemum|Chrysanthemum morifolium|B|3|B|14|0|T|1|Thirsty in bloom. Pinch off spent flowers.
+Impatiens|Impatiens walleriana|B|3|M|14|1|S|1|Flowers in shade. Wilts fast and recovers fast.
+Fuchsia|Fuchsia magellanica|B|3|M|14|2|S|3|Hates heat. Keep it cool, shaded and moist.
+Paperwhites|Narcissus papyraceus|B|5|B|0|0|T|1|Grown in pebbles and water. The bulbs are spent after flowering.
+Hyacinth|Hyacinthus orientalis|B|5|B|0|0|T|1|Keep it cool to stretch the bloom. The bulbs irritate skin.
+Zebra plant|Aphelandra squarrosa|B|4|B|14|2|S|3|White-veined leaves and a yellow spike. Drops leaves if it dries once.
+Shrimp plant|Justicia brandegeeana|B|5|B|14|1||1|Shrimp-shaped bracts for months. Pinch to keep it bushy.
+Miniature rose|Rosa chinensis 'Minima'|B|3|B|14|0|S|3|Needs direct sun and fresh air. Watch for spider mites indoors.
+Basil|Ocimum basilicum|H|2|B|14|0|S|1|Wilts the same day it dries out. Pinch off flowers to keep leaves coming.
+Mint|Mentha spicata|H|3|B|30|0|T|1|Spreads fast, so keep it in its own pot. Hard to kill.
+Rosemary|Salvia rosmarinus|H|7|B|30|0|S|2|Likes sun and dry soil. Indoors it dies from soggy roots.
+Thyme|Thymus vulgaris|H|7|B|60|0|S|1|Let it dry out between drinks. Trim often.
+Parsley|Petroselinum crispum|H|3|B|14|0|T|1|Keep evenly moist. Cut the outer stems first.
+Cilantro|Coriandrum sativum|H|3|B|14|0|S|2|Bolts in heat. Grow it in the cooler months and sow again often.
+Chives|Allium schoenoprasum|H|3|B|30|0|T|1|Cut an inch above the soil and it regrows.
+Oregano|Origanum vulgare|H|6|B|60|0|T|1|Mediterranean; let it dry between drinks. Flavor is best before it flowers.
+Sage|Salvia officinalis|H|7|B|60|0|S|1|Fuzzy leaves hate wet. Sun and dry soil.
+Dill|Anethum graveolens|H|3|B|30|0|S|2|Tall and floppy. Needs a deep pot and plenty of sun.
+Lavender|Lavandula angustifolia|H|8|B|60|0|T|2|Full sun and gritty, dry soil. Overwatering is what kills it.
+Lemongrass|Cymbopogon citratus|H|3|B|14|0|T|1|Loves heat and water. Cut stalks at the base.
+Lemon balm|Melissa officinalis|H|4|B|30|0|S|1|A lemony mint cousin. Trim hard to keep it fresh.
+Green onions|Allium fistulosum|H|3|B|30|0|T|1|Regrow from the white ends in water or soil.
+Tomato plant|Solanum lycopersicum|H|2|B|14|0|T|2|Needs full sun and daily water in heat. The leaves are toxic to pets.
+Pepper plant|Capsicum annuum|H|3|B|14|0|T|1|Loves heat. Let the surface dry between drinks.
+Strawberry|Fragaria x ananassa|H|2|B|14|0|S|2|Shallow roots dry fast. Give it afternoon shade in hot climates.
+Catnip|Nepeta cataria|H|5|B|30|0|S|1|Cats will flatten it. Grow a spare out of reach.
+Cat grass|Avena sativa|H|3|B|0|0|S|1|Lasts a few weeks. Sow a new pot every two weeks.
+Stevia|Stevia rebaudiana|H|4|B|30|0|S|2|Sweet leaves. Pinch off flowers to keep it leafy.
+Lettuce|Lactuca sativa|H|2|B|14|0|S|1|A cool-season crop. Pick the outer leaves and it keeps growing.
+Ginger|Zingiber officinale|H|5|M|30|1||2|Grows from a store-bought root. Likes warm shade and even moisture.
+Air plant|Tillandsia ionantha|A|7|B|30|1|S|1|Soak for 20 minutes, shake it off, and dry it upside down.
+Spanish moss|Tillandsia usneoides|A|4|B|30|2|S|2|Dunk or mist it often. Needs moving air to dry between drinks.
+Venus flytrap|Dionaea muscipula|A|3|B|0|1|S|3|Distilled or rain water only. Sit it in a tray of water; never fertilize.
+Pitcher plant|Nepenthes|A|4|B|0|2||3|Distilled water only. Likes humid air and bright shade.
+Trumpet pitcher|Sarracenia|A|3|B|0|1||2|A bog plant. Full sun, standing in distilled water.
+Sundew|Drosera capensis|A|3|B|0|1||2|Sticky leaves catch gnats. Keep it in a tray of distilled water.
+Marimo moss ball|Aegagropila linnaei|A|14|L|0|0|S|1|Lives in cool water. Change the water every two weeks and roll it gently.
+Sensitive plant|Mimosa pudica|A|4|B|30|1||2|Leaves fold when touched. Do not overdo it; folding tires the plant.
+Juniper bonsai|Juniperus procumbens|A|3|B|30|0||3|An outdoor tree. It slowly dies if kept inside.
+Ficus bonsai|Ficus microcarpa|A|5|B|30|1|T|2|The best bonsai for indoors. Water when the surface is dry.
+Spikemoss|Selaginella kraussiana|A|3|L|30|2||2|Mossy carpet for terrariums. Must stay damp and humid.
+Resurrection plant|Selaginella lepidophylla|A|7|M|0|0||1|Curls into a dry ball and opens in water. Let it dry out again between soaks.
+Umbrella papyrus|Cyperus alternifolius|A|2|B|30|1||1|A marsh plant. Stand the pot in a saucer of water.
+`;
+const KINDS = PLANT_ROWS.trim().split('\n').map(l=>{ const a=l.split('|'); return { name:a[0], latin:a[1], cat:a[2], days:+a[3], light:{L:'low',M:'medium',B:'bright'}[a[4]], feed:+a[5], humid:+a[6], pet:a[7], level:+a[8], note:a[9] }; });
+const kindByName = n => KINDS.find(k=>k.name===n) || null;
+const CATS = { F:'Foliage', V:'Vines and trailers', T:'Trees and big plants', P:'Palms', R:'Ferns', S:'Succulents', C:'Cacti', B:'Flowering', H:'Herbs and edibles', A:'Air, bog and odd ones' };
+// How light and pot size stretch or shrink a plant's usual schedule.
+const LIGHT_F = { low:1.3, medium:1, bright:0.85 };
+const POT_F = { small:0.85, medium:1, large:1.2 };
+const SEASON_F = { normal:1, summer:0.75, winter:1.25 };
+
+// A different silly nickname suggestion each time the form opens.
+const NICKS = ['Sir Leafs-a-Lot','Fernando','Leaf Erikson','Vincent van Grow','Spike Lee','Morgan Treeman','Keanu Leaves','Snoop Frond','Cactus Everdeen','Elvis Parsley','Chlorophyll Collins','Leafy McLeafface','Root Boy','Pothos Malone','Monty the Monstera','Barbra Streisand','Photosynthesis Pete','Sprout Lee','Gnome Chomsky','Aloe Vera Wang'];
+let lastNick='';
+
+// Examples shown until he adds his own. Marked as examples in the footer.
+const EXAMPLES = [
+  { name:'Kitchen pothos', kind:'Golden pothos',    floor:'down', room:'kitchen', every:7,  light:'medium', pot:'medium', example:true },
+  { name:'Nook fern', kind:'Boston fern',         floor:'down', room:'nook',    every:3,  light:'bright', pot:'small', mist:{every:3}, example:true },
+  { name:'Living monstera', kind:'Monstera',   floor:'down', room:'living',  every:7,  light:'medium', pot:'large', fert:{every:30}, example:true },
+  { name:'Family snake plant', kind:'Snake plant',floor:'down', room:'family',  every:14, light:'bright', pot:'medium', example:true },
+  { name:'Bedroom calathea', kind:'Rattlesnake plant',  floor:'up',   room:'main',    every:4,  light:'medium', pot:'small', mist:{every:2}, example:true },
+  { name:'Patio aloe', kind:'Aloe vera',        floor:'out',  room:'patio',   every:18, light:'bright', pot:'medium', example:true },
+];
+
+// ---------- State ----------
+const KEY = 'plantwater.v1';
+const COARSE = !!(window.matchMedia && matchMedia('(pointer: coarse)').matches);
+let state = { plants:[], floor:'down', sel:null, rooms:null, season:'normal', v:3 };
+let editingId = null, editingRoomId = null, editMode = false, selRoom = null, formPhoto = null, formKind = '';
+
+const todayStr = () => { const d=new Date(); return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); };
+const parseDay = s => { const [y,m,d]=s.split('-').map(Number); return new Date(y,m-1,d); };
+const daysBetween = (a,b) => Math.round((parseDay(b)-parseDay(a))/86400000);
+const uid = () => 'p'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+function shift(dayStr, n){ const d=parseDay(dayStr); d.setDate(d.getDate()+n); return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); }
+const fmtDay = s => { const d=parseDay(s); return d.toLocaleDateString(undefined,{month:'short',day:'numeric'}); };
+
+const floorDef = id => FLOORS.find(f=>f.id===id) || FLOORS[0];
+const roomsOf = id => state.rooms[id];
+function bounds(f){
+  let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;
+  f.outlines.forEach(o=>o.pts.forEach(([x,y])=>{ x0=Math.min(x0,x); y0=Math.min(y0,y); x1=Math.max(x1,x); y1=Math.max(y1,y); }));
+  const m=3; return { x:x0-m, y:y0-m, w:(x1-x0)+2*m, h:(y1-y0)+2*m };
+}
+
+function defaultRooms(){ const r={}; FLOORS.forEach(f=>{ r[f.id]=f.rooms.map(r=>Object.assign({},r)); }); return r; }
+function load(){
+  let raw=null;
+  try{ raw = localStorage.getItem(KEY); }catch(e){}
+  if(raw){ try{ const s=JSON.parse(raw); if(s && Array.isArray(s.plants)) state=Object.assign(state,s); }catch(e){} }
+  if(!state.rooms || state.roomsV!==2){ state.rooms=defaultRooms(); state.roomsV=2; }
+  Object.keys(state.rooms).forEach(fid=>state.rooms[fid].forEach(r=>{ if(!r.light) r.light='medium'; }));
+  if(!state.plants.length && !raw){
+    const t=todayStr();
+    state.plants = EXAMPLES.map((p,i)=>{ const q=Object.assign({ id:'ex'+i, last:shift(t, -Math.min(p.every, [7,3,2,13,1,4][i])) }, p); if(q.mist) q.mist.last=q.last; if(q.fert) q.fert.last=shift(t,-29); return q; });
+  }
+  if(state.v!==2 && state.v!==3){
+    state.plants.forEach(p=>{ if(typeof p.x==='number' && typeof p.y==='number'){ const b=bounds(floorDef(p.floor)); p.x=b.x+p.x/100*b.w; p.y=b.y+p.y/100*b.h; } });
+  }
+  state.v=3; if(!state.season) state.season='normal';
+  state.plants.forEach(p=>{ if(!p.light) p.light='medium'; if(!p.pot) p.pot='medium'; if(!Array.isArray(p.log)) p.log=[]; });
+  ensureSpots();
+}
+function save(){ try{ localStorage.setItem(KEY, JSON.stringify(state)); saveWarn(false); return true; }catch(e){ console.warn('save failed', e); saveWarn(true); return false; } }
+function saveWarn(on){ const el=document.getElementById('saveWarn'); if(el) el.hidden=!on; }
+function storageWorks(){ try{ localStorage.setItem(KEY+'.probe','1'); localStorage.removeItem(KEY+'.probe'); return true; }catch(e){ return false; } }
+
+function roomCenter(floorId, roomId, i){
+  const r=(roomsOf(floorId)||[]).find(r=>r.id===roomId);
+  if(!r){ const b=bounds(floorDef(floorId)); return {x:b.x+b.w/2,y:b.y+b.h/2}; }
+  const k=i||0; return { x: r.x + r.w*0.5 + ((k%3)-1)*Math.min(3, r.w*0.25), y: r.y + r.h*0.6 + Math.floor(k/3)*2.5 };
+}
+function ensureSpots(){
+  const count={};
+  state.plants.forEach(p=>{
+    const b=bounds(floorDef(p.floor));
+    const off = typeof p.x==='number' && (p.x<b.x+0.5||p.x>b.x+b.w-0.5||p.y<b.y+0.5||p.y>b.y+b.h-0.5);
+    if(off || typeof p.x!=='number'||typeof p.y!=='number'){
+      const k=p.floor+'/'+p.room; const c=roomCenter(p.floor,p.room,count[k]||0); count[k]=(count[k]||0)+1;
+      p.x=c.x; p.y=c.y;
+    }
+  });
+}
+function roomAt(floorId,x,y){ return (roomsOf(floorId)||[]).find(r=>x>=r.x&&x<=r.x+r.w&&y>=r.y&&y<=r.y+r.h); }
+const roomOf = p => roomAt(p.floor, p.x, p.y);
+function inPoly(x,y,pts){ let c=false; for(let i=0,j=pts.length-1;i<pts.length;j=i++){ const [xi,yi]=pts[i],[xj,yj]=pts[j]; if(((yi>y)!==(yj>y)) && x<(xj-xi)*(y-yi)/(yj-yi)+xi) c=!c; } return c; }
+// Plain words for where a dot sits: its room, else a side area like the garage, else "no room".
+function placeOf(p){
+  const r=roomOf(p); if(r) return r.name;
+  const side=floorDef(p.floor).outlines.find(o=>o.side && inPoly(p.x,p.y,o.pts));
+  return side ? side.label : 'No room';
+}
+
+// ---------- Schedules ----------
+// Effective watering interval: the typed number, scaled by the season dial only. Light and pot size only shape the suggestion in the form.
+const effEvery = p => Math.max(1, Math.round(p.every * SEASON_F[state.season||'normal']));
+function statusOf(every, last, snooze){
+  let due = shift(last, every);
+  if(snooze && daysBetween(due, snooze)>0) due=snooze;
+  const left = daysBetween(todayStr(), due);
+  const soonWindow = Math.max(1, Math.round(every*0.15));
+  const cls = left<=0 ? 'due' : (left<=soonWindow ? 'soon' : 'ok');
+  let text;
+  if(left<0) text = (-left)+(left===-1?' day':' days')+' overdue';
+  else if(left===0) text = 'Today';
+  else if(left===1) text = 'Tomorrow';
+  else text = 'In '+left+' days';
+  return { left, cls, text };
+}
+function status(p){ const s=statusOf(effEvery(p), p.last, p.snooze); if(s.cls==='due' && s.left===0) s.text='Water today'; return s; }
+function careStatus(p,kind){ const c=p[kind]; if(!c||!c.every) return null; return statusOf(c.every, c.last||p.last, null); }
+function ringClass(p){ let worst=''; ['fert','mist'].forEach(k=>{ const s=careStatus(p,k); if(!s) return; if(s.cls==='due') worst='due'; else if(s.cls==='soon'&&worst!=='due') worst='soon'; }); return worst?' ring-'+worst:''; }
+function suggestEvery(kindDays, light, pot){ return Math.max(1, Math.round(kindDays * (LIGHT_F[light]||1) * (POT_F[pot]||1))); }
+// Learn from the log: if the last few real gaps disagree with the schedule, offer the real number.
+function nudgeFor(p){
+  const log=(p.log||[]).slice(0,5); if(log.length<4) return null;
+  const gaps=[]; for(let i=0;i<log.length-1;i++) gaps.push(daysBetween(log[i+1],log[i]));
+  const avg=Math.round(gaps.reduce((a,b)=>a+b,0)/gaps.length);
+  if(avg<1 || avg===p.every) return null;
+  if(Math.abs(avg-p.every) < Math.max(1, p.every*0.15)) return null;
+  if(p.nudgeKept===p.every+'>'+avg) return null;
+  return avg;
+}
+const esc = s => String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+// ---------- Render ----------
+const $ = id => document.getElementById(id);
+const livePlants = () => state.plants.filter(p=>!p.pending);
+
+function renderToday(){
+  const live=livePlants(); const due = live.filter(p=>status(p).cls==='due');
+  const seasonTxt = { normal:'', summer:'Summer mode: gaps between waterings are 25% shorter.', winter:'Winter mode: gaps between waterings are 25% longer.' }[state.season||'normal'];
+  $('seasonNote').textContent=seasonTxt;
+  if(!live.length){ $('todayLine').textContent='No plants yet'; $('todayNames').textContent='Tap Add plant to start.'; return; }
+  if(!due.length){ $('todayLine').textContent='Nothing to water today'; const soon=live.filter(p=>status(p).cls==='soon'); const care=live.filter(p=>ringClass(p)===' ring-due'); let t = soon.length ? 'Soon: '+soon.map(p=>p.name).join(', ') : 'Everything is fine.'; if(care.length) t+=' · Feed or mist today: '+care.map(p=>p.name).join(', '); $('todayNames').textContent=t; return; }
+  $('todayLine').textContent = due.length+(due.length===1?' plant needs':' plants need')+' water today';
+  const care=live.filter(p=>ringClass(p)===' ring-due' && status(p).cls!=='due');
+  $('todayNames').textContent = due.map(p=>p.name).join(', ') + (care.length ? ' · Feed or mist: '+care.map(p=>p.name).join(', ') : '');
+}
+
+function renderFloorPick(){
+  const sel=$('floor'); sel.innerHTML='';
+  FLOORS.forEach(f=>{ const o=document.createElement('option'); o.value=f.id; o.textContent=f.name; sel.appendChild(o); });
+  sel.value=state.floor;
+}
+
+let B = null; // current floor bounds
+let LABEL=1.3; // plan text size in feet; set per floor so it is always 13px on screen
+const LABEL_PX=13;
+function labelLines(r){ // wrap words to the room's width; never shrink the text
+  const max=Math.max(3, Math.floor((r.w-1.2)/(LABEL*0.6)));
+  const lines=[]; let cur='';
+  r.name.split(/\s+/).forEach(wd=>{ const t=cur?cur+' '+wd:wd; if(t.length<=max||!cur||wd==='&') cur=t; else { lines.push(cur); cur=wd; } });
+  if(cur) lines.push(cur); return lines;
+}
+function labelTspans(r){ return labelLines(r).map((ln,i)=>`<tspan x="${r.x+0.6}" dy="${i?LABEL*1.1:0}">${esc(ln)}</tspan>`).join(''); }
+const toPct = (x,y) => ({ left:(x-B.x)/B.w*100, top:(y-B.y)/B.h*100 });
+
+function renderPlan(){
+  const f = floorDef(state.floor); B=bounds(f);
+  const plan=$('plan'); plan.style.aspectRatio = B.w+' / '+B.h;
+  const svg=$('planSvg'); svg.setAttribute('viewBox', `${B.x} ${B.y} ${B.w} ${B.h}`);
+  const pw=plan.clientWidth||340; LABEL=LABEL_PX*B.w/pw; svg.style.setProperty('--fs', LABEL+'px');
+  let s='';
+  f.outlines.filter(o=>o.side).forEach(o=>{ s+=`<polygon class="outline side" points="${o.pts.map(p=>p.join(',')).join(' ')}"></polygon>`; });
+  (roomsOf(f.id)||[]).forEach(r=>{
+    s += `<rect class="room ${r.light||'medium'}${selRoom===r.id?' sel':''}" data-room="${esc(r.id)}" x="${r.x}" y="${r.y}" width="${r.w}" height="${r.h}" rx=".3"></rect>`;
+  });
+  f.outlines.filter(o=>!o.side).forEach(o=>{ s+=`<polygon class="outline" style="fill:none" points="${o.pts.map(p=>p.join(',')).join(' ')}"></polygon>`; });
+  f.outlines.filter(o=>o.side).forEach(o=>{ s+=`<polygon class="outline" style="fill:none" points="${o.pts.map(p=>p.join(',')).join(' ')}"></polygon>`; });
+  (roomsOf(f.id)||[]).forEach(r=>{ s += `<clipPath id="clip-${esc(r.id)}"><rect x="${r.x}" y="${r.y}" width="${r.w}" height="${r.h}"></rect></clipPath><text data-label="${esc(r.id)}" clip-path="url(#clip-${esc(r.id)})" x="${r.x+0.6}" y="${r.y+LABEL+0.5}">${labelTspans(r)}</text>`; });
+  f.outlines.filter(o=>o.side&&!o.quiet).forEach(o=>{ const xs=o.pts.map(p=>p[0]), ys=o.pts.map(p=>p[1]); const cx=(Math.min(...xs)+Math.max(...xs))/2, by=Math.max(...ys); s+=`<text class="dim" text-anchor="middle" x="${cx}" y="${by-1}">${esc(o.label)}</text>`; });
+  (f.dims||[]).forEach(([t,x,y,v])=>{ s+=`<text class="dim" text-anchor="middle" x="${x}" y="${y}"${v?` transform="rotate(90 ${x} ${y})"`:''}>${esc(t)}</text>`; });
+  svg.innerHTML=s;
+
+  const dots=$('dots'); dots.innerHTML='';
+  state.plants.filter(p=>p.floor===f.id).forEach(p=>{
+    const st=status(p); const q=toPct(p.x,p.y);
+    const b=document.createElement('button');
+    b.className='dot '+(p.pending?'new':st.cls+ringClass(p)+' '+(p.pot||'medium'))+(state.sel===p.id&&!p.pending?' sel':'');
+    b.style.left=q.left+'%'; b.style.top=q.top+'%';
+    b.dataset.id=p.id;
+    b.setAttribute('aria-label', (p.name||'New plant')+', '+st.text+'. Drag to move.');
+    b.innerHTML='<span></span>';
+    if(p.photo && !p.pending){ b.querySelector('span').style.backgroundImage='url("'+p.photo+'")'; }
+    dots.appendChild(b);
+  });
+  placeHandle();
+}
+function placeHandle(){
+  const h=$('handle'); const r=selRoom && (roomsOf(state.floor)||[]).find(r=>r.id===selRoom);
+  if(!editMode||!r){ h.style.display='none'; return; }
+  const q=toPct(r.x+r.w, r.y+r.h); h.style.left=q.left+'%'; h.style.top=q.top+'%'; h.style.display='block';
+}
+
+function renderDetail(){
+  const p=state.plants.find(p=>p.id===state.sel && !p.pending);
+  const links=$('dLinks'); links.innerHTML=''; $('dCare').innerHTML=''; $('dLog').textContent=''; $('nudge').hidden=true; $('nudge').classList.remove('kept'); $('dPhoto').hidden=true;
+  const gN = p && Array.isArray(p.growth) ? p.growth.length : 0;
+  $('growBtn').disabled=!p; $('growBtn').textContent = gN ? 'Growth log · '+gN+(gN===1?' photo':' photos') : 'Growth log';
+  $('aboutBtn').disabled=!(p && kindByName(p.kind));
+  if(!p){ $('dName').textContent='Tap a plant'; $('dMeta').textContent='Pick a dot on the plan or a plant in the list below.'; $('dStatus').innerHTML=''; $('waterBtn').disabled=true; $('editBtn').disabled=true; return; }
+  const st=status(p); const r=roomOf(p); const fl=floorDef(p.floor); const eff=effEvery(p);
+  $('dName').textContent=p.name;
+  $('dMeta').textContent=placeOf(p)+(fl?', '+fl.name.toLowerCase():'')+' · every '+p.every+(p.every===1?' day':' days')+(eff!==p.every?' ('+eff+' in '+state.season+' mode)':'')+' · '+p.light+' light, '+p.pot+' pot';
+  if(p.photo){ $('dPhoto').hidden=false; $('dPhoto').style.backgroundImage='url("'+p.photo+'")'; }
+  const ago=daysBetween(p.last, todayStr());
+  $('dStatus').innerHTML='<span class="pill '+st.cls+'">'+esc(st.text)+'</span><span>Last watered '+(ago===0?'today':ago===1?'yesterday':ago+' days ago')+'</span>';
+  $('waterBtn').disabled=false; $('editBtn').disabled=false;
+  // Feed and mist rows
+  [['fert','Feed','Fed'],['mist','Mist','Misted']].forEach(([k,label,done])=>{
+    const cs=careStatus(p,k); if(!cs) return;
+    const row=document.createElement('div');
+    row.innerHTML=`<span>${label} every ${p[k].every} days: <span class="pill ${cs.cls}">${esc(cs.text)}</span></span>`;
+    const b=document.createElement('button'); b.className='btn secondary small'; b.textContent=done; b.type='button';
+    b.addEventListener('click',()=>{ p[k].last=todayStr(); save(); renderAll(); });
+    row.appendChild(b); $('dCare').appendChild(row);
+  });
+  // Nudge
+  const n=nudgeFor(p);
+  if(n){ $('nudge').hidden=false; $('nudgeText').textContent=`You've been watering ${p.name} about every ${n} days, not ${p.every}. Change the schedule to ${n}?`; $('nudgeYes').onclick=()=>{ p.every=n; delete p.nudgeKept; save(); renderAll(); }; $('nudgeNo').onclick=()=>{ p.nudgeKept=p.every+'>'+n; save(); $('nudgeText').textContent='Okay, keeping every '+p.every+' days.'; $('nudge').classList.add('kept'); }; }
+  // Small links
+  const mk=(t,fn,off)=>{ const b=document.createElement('button'); b.className='btn secondary small'; b.type='button'; b.textContent=t; b.disabled=!!off; b.addEventListener('click',fn); links.appendChild(b); };
+  mk('Watered yesterday', ()=>{ water(p, shift(todayStr(),-1)); });
+  mk('Not yet', ()=>{ const due=shift(p.last, eff); const cur=(p.snooze && daysBetween(due,p.snooze)>0) ? p.snooze : due; const base = daysBetween(todayStr(),cur)<0 ? todayStr() : cur; p.snooze=shift(base,2); save(); renderAll(); });
+  mk('Undo', ()=>{ if(!p.undo) return; p.last=p.undo.last; p.snooze=p.undo.snooze||null; if(p.log[0]===p.undo.logged) p.log.shift(); delete p.undo; save(); renderAll(); }, !p.undo);
+  const log=(p.log||[]).slice(0,5);
+  const sn = p.snooze && daysBetween(todayStr(),p.snooze)>0 ? 'Snoozed to '+fmtDay(p.snooze)+' · ' : '';
+  $('dLog').textContent = sn + (log.length ? 'Watered: '+log.map(fmtDay).join(', ') : 'No waterings logged yet.');
+}
+
+function water(p, day){
+  day=day||todayStr();
+  if(p.last===day && p.log && p.log[0]===day) return; // already logged for that day: a second tap must not eat the undo
+  p.undo={ last:p.last, snooze:p.snooze||null, logged:day };
+  p.last=day; p.snooze=null;
+  p.log=p.log||[]; if(p.log[0]!==day){ p.log.unshift(day); p.log=p.log.slice(0,20); }
+  save(); renderAll();
+}
+
+function renderList(){
+  const ul=$('list'); ul.innerHTML='';
+  const live=livePlants();
+  if(!live.length){ const li=document.createElement('li'); li.className='empty'; li.style.display='block'; li.textContent='No plants yet.'; ul.appendChild(li); return; }
+  const rows=live.map(p=>({p, st:status(p)})).sort((a,b)=>a.st.left-b.st.left || a.p.name.localeCompare(b.p.name));
+  rows.forEach(({p,st})=>{
+    const r=roomOf(p);
+    const li=document.createElement('li'); li.className=state.sel===p.id?'sel':''; li.tabIndex=0;
+    li.innerHTML=`<i class="${st.cls}"></i><div><b></b><small></small></div><span class="when ${st.cls}"></span>`;
+    li.querySelector('b').textContent=p.name;
+    const ring=ringClass(p);
+    li.querySelector('small').textContent=floorDef(p.floor).name+' · '+placeOf(p)+' · every '+p.every+(p.every===1?' day':' days')+(ring?' · feed or mist '+(ring===' ring-due'?'today':'soon'):'');
+    li.querySelector('.when').textContent=st.text;
+    li.addEventListener('click',()=>select(p.id));
+    li.addEventListener('keydown',e=>{ if(e.key==='Enter'||e.key===' '){ e.preventDefault(); select(p.id);} });
+    ul.appendChild(li);
+  });
+  $('exampleNote').hidden = !state.plants.some(p=>p.example);
+}
+
+function renderAll(){ renderToday(); renderFloorPick(); renderPlan(); renderDetail(); renderList(); $('season').value=state.season||'normal'; snapshot(); }
+
+function select(id){
+  state.sel=id;
+  const p=state.plants.find(p=>p.id===id);
+  if(p && p.floor!==state.floor){ state.floor=p.floor; }
+  save(); renderFloorPick(); renderPlan(); renderDetail(); renderList();
+}
+
+// ---------- Fingers and mouse on the plan ----------
+(function(){
+  const plan=$('plan'); let d=null, tid=null; const SLOP=8;
+  const snap=v=>Math.round(v*2)/2;
+  const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+  function begin(target,cx,cy){
+    if(editMode){
+      if(target.closest('#handle')){ const r=roomsOf(state.floor).find(r=>r.id===selRoom); if(r) d={kind:'resize',r,sx:cx,sy:cy,x0:r.x,y0:r.y,w0:r.w,h0:r.h,moved:false}; return; }
+      const el=target.closest('rect.room'); if(!el) return;
+      const r=roomsOf(state.floor).find(r=>r.id===el.dataset.room); if(!r) return;
+      d={kind:'room',r,el,sx:cx,sy:cy,x0:r.x,y0:r.y,w0:r.w,h0:r.h,moved:false}; return;
+    }
+    const el=target.closest('.dot'); if(!el) return;
+    const p=state.plants.find(p=>p.id===el.dataset.id); if(!p) return;
+    d={kind:'dot',el,p,sx:cx,sy:cy,x0:p.x,y0:p.y,moved:false};
+  }
+  function move(cx,cy){
+    if(!d) return;
+    if(!d.moved && Math.hypot(cx-d.sx,cy-d.sy)<SLOP) return;
+    d.moved=true;
+    const r=plan.getBoundingClientRect(); const dx=(cx-d.sx)/r.width*B.w, dy=(cy-d.sy)/r.height*B.h;
+    if(d.kind==='dot'){ // move by how far the finger travelled, so the dot never jumps to the fingertip
+      d.el.classList.add('drag');
+      d.p.x=clamp(d.x0+dx,B.x+0.5,B.x+B.w-0.5); d.p.y=clamp(d.y0+dy,B.y+0.5,B.y+B.h-0.5);
+      const pc=toPct(d.p.x,d.p.y); d.el.style.left=pc.left+'%'; d.el.style.top=pc.top+'%';
+    } else if(d.kind==='room'){
+      // Update in place: rebuilding the SVG mid-gesture would detach the element the finger is on. Rooms stay inside the plan.
+      d.r.x=clamp(snap(d.x0+dx),B.x,B.x+B.w-d.r.w); d.r.y=clamp(snap(d.y0+dy),B.y,B.y+B.h-d.r.h); d.el.setAttribute('x',d.r.x); d.el.setAttribute('y',d.r.y);
+      const t=$('planSvg').querySelector(`text[data-label="${d.r.id}"]`); if(t){ t.setAttribute('x',d.r.x+0.6); t.setAttribute('y',d.r.y+LABEL+0.5); t.querySelectorAll('tspan').forEach(ts=>ts.setAttribute('x',d.r.x+0.6)); } const c=$('planSvg').querySelector(`#clip-${d.r.id} rect`); if(c){ c.setAttribute('x',d.r.x); c.setAttribute('y',d.r.y); }
+      placeHandle();
+    } else if(d.kind==='resize'){
+      d.r.w=clamp(snap(d.w0+dx),3,Math.max(3,B.x+B.w-d.r.x)); d.r.h=clamp(snap(d.h0+dy),3,Math.max(3,B.y+B.h-d.r.y));
+      const el=$('planSvg').querySelector(`rect.room[data-room="${d.r.id}"]`); if(el){ el.setAttribute('width',d.r.w); el.setAttribute('height',d.r.h); } const c=$('planSvg').querySelector(`#clip-${d.r.id} rect`); if(c){ c.setAttribute('width',d.r.w); c.setAttribute('height',d.r.h); }
+      placeHandle();
+    }
+  }
+  function cancel(){ // a second finger or a system interruption: put everything back where it was
+    if(!d) return; const c=d; d=null; tid=null;
+    if(c.kind==='dot'){ c.p.x=c.x0; c.p.y=c.y0; } else { c.r.x=c.x0; c.r.y=c.y0; c.r.w=c.w0; c.r.h=c.h0; }
+    renderPlan();
+  }
+  function end(){
+    if(!d) return; const cur=d; d=null; tid=null;
+    if(cur.kind==='dot'){ cur.el.classList.remove('drag'); if(cur.p.pending){ save(); renderPlan(); openForm(cur.p); return; } if(cur.moved){ cur.p.room=(roomOf(cur.p)||{}).id||''; save(); } select(cur.p.id); return; }
+    if(cur.kind==='room'){ if(cur.moved){ save(); selRoom=cur.r.id; renderPlan(); } else { selRoom=cur.r.id; renderPlan(); openRoomForm(cur.r); } return; }
+    if(cur.kind==='resize'){ save(); renderPlan(); }
+  }
+  const touchOf=list=>{ for(let i=0;i<list.length;i++) if(list[i].identifier===tid) return list[i]; return null; };
+  plan.addEventListener('touchstart', e=>{ if(e.touches.length!==1){ cancel(); return; } const t=e.touches[0]; begin(e.target,t.clientX,t.clientY); tid=d?t.identifier:null; }, {passive:true});
+  plan.addEventListener('touchmove', e=>{ if(!d) return; const t=touchOf(e.touches); if(!t) return; e.preventDefault(); move(t.clientX,t.clientY); }, {passive:false});
+  plan.addEventListener('touchend', e=>{ if(!d) return; if(!touchOf(e.changedTouches)) return; e.preventDefault(); end(); }, {passive:false});
+  plan.addEventListener('touchcancel', cancel);
+  document.addEventListener('touchstart', e=>{ if(d && e.touches.length>1) cancel(); }, {passive:true}); // a second finger anywhere calls the drag off
+  plan.addEventListener('mousedown', e=>{ if(e.button!==0) return; begin(e.target,e.clientX,e.clientY); if(d) e.preventDefault(); });
+  window.addEventListener('mousemove', e=>{ if(d && tid===null) move(e.clientX,e.clientY); });
+  window.addEventListener('mouseup', ()=>{ if(d && tid===null) end(); });
+  plan.addEventListener('click', e=>{ if(e.target.closest('.dot')) e.preventDefault(); });
+  document.addEventListener('gesturestart', e=>e.preventDefault());
+})();
+
+// ---------- Actions ----------
+const HINT='Drag a dot to move a plant. Walls are the house\'s real outline; rooms are a starting guess.';
+$('floor').addEventListener('change', e=>{ state.floor=e.target.value; selRoom=null; save(); renderPlan(); });
+$('season').addEventListener('change', e=>{ state.season=e.target.value; save(); renderAll(); });
+$('waterBtn').addEventListener('click', ()=>{ const p=state.plants.find(p=>p.id===state.sel); if(p) water(p); });
+$('addBtn').addEventListener('click', ()=>{
+  if(editMode){ addRoom(); return; }
+  state.plants=state.plants.filter(p=>!p.pending);
+  const p={ id:uid(), name:'', every:7, floor:state.floor, room:'', last:todayStr(), x:snapHalf(B.x+B.w/2), y:snapHalf(B.y+B.h/2), pending:true, light:'medium', pot:'medium', log:[] };
+  state.plants.push(p);
+  $('hint').textContent='Drag the new plant to where it sits and let go.';
+  renderPlan(); renderDetail(); renderList();
+});
+$('editBtn').addEventListener('click', ()=>{ const p=state.plants.find(p=>p.id===state.sel); if(p) openForm(p); });
+$('cancelBtn').addEventListener('click', closeForm);
+$('sheet').addEventListener('click', e=>{ if(e.target===$('sheet')) closeForm(); });
+$('deleteBtn').addEventListener('click', ()=>{
+  const p=state.plants.find(p=>p.id===editingId); if(!p) return;
+  if($('deleteBtn').dataset.armed!=='1'){ $('deleteBtn').dataset.armed='1'; $('deleteBtn').textContent='Tap again to remove '+p.name; return; }
+  state.plants=state.plants.filter(x=>x.id!==editingId); if(state.sel===editingId) state.sel=null; editingId=null; $('sheet').classList.remove('open');
+  if(save()) (p.growth||[]).forEach(g=>{ idbDel(g.id); delete photoCache[g.id]; }); // photos go only once the list is safely saved
+  renderAll();
+});
+
+// Edit rooms
+$('editRoomsBtn').addEventListener('click', ()=>{
+  editMode=!editMode; selRoom=null;
+  $('plan').classList.toggle('editing', editMode);
+  $('editRoomsBtn').textContent = editMode ? 'Done' : 'Edit rooms';
+  $('addBtn').textContent = editMode ? 'Add room' : 'Add plant';
+  $('hint').textContent = editMode ? 'Drag a room to move it. Drag the corner square to resize. Tap a room to rename it, set its light or remove it. Plants are paused until you tap Done.' : HINT;
+  renderPlan(); if(!editMode){ renderDetail(); renderList(); }
+});
+function addRoom(){
+  const id='r'+Date.now().toString(36); const r={ id, name:'New room', x:snapHalf(B.x+B.w/2-5), y:snapHalf(B.y+B.h/2-5), w:10, h:10, light:'medium' };
+  roomsOf(state.floor).push(r); selRoom=id; save(); renderPlan(); openRoomForm(r);
+}
+function snapHalf(v){ return Math.round(v*2)/2; }
+function openRoomForm(r){ editingRoomId=r.id; $('rName').value=r.name; $('rLight').value=r.light||'medium'; $('rErr').textContent=''; $('rDeleteBtn').dataset.armed='0'; $('rDeleteBtn').textContent='Remove room'; $('roomSheet').classList.add('open'); if(!COARSE) setTimeout(()=>$('rName').focus(),50); }
+function closeRoomForm(){ $('roomSheet').classList.remove('open'); editingRoomId=null; }
+$('rCancelBtn').addEventListener('click', closeRoomForm);
+$('roomSheet').addEventListener('click', e=>{ if(e.target===$('roomSheet')) closeRoomForm(); });
+$('roomForm').addEventListener('submit', e=>{
+  e.preventDefault(); const r=roomsOf(state.floor).find(r=>r.id===editingRoomId); if(!r) return;
+  const name=$('rName').value.trim(); if(!name){ $('rErr').textContent='Give the room a name.'; return; }
+  r.name=name; r.light=$('rLight').value; save(); closeRoomForm(); renderPlan(); renderDetail(); renderList();
+});
+$('rDeleteBtn').addEventListener('click', ()=>{
+  const rooms=roomsOf(state.floor); const r=rooms.find(r=>r.id===editingRoomId); if(!r) return;
+  if($('rDeleteBtn').dataset.armed!=='1'){ $('rDeleteBtn').dataset.armed='1'; $('rDeleteBtn').textContent='Tap again to remove '+r.name; return; }
+  state.rooms[state.floor]=rooms.filter(x=>x.id!==r.id); if(selRoom===r.id) selRoom=null; save(); closeRoomForm(); renderPlan(); renderDetail(); renderList();
+});
+
+// ---------- Plant form ----------
+function fillKinds(){
+  ['fLight','fPot'].forEach(id=>$(id).addEventListener('change',()=>updateSuggest(false)));
+  Object.keys(CATS).forEach(c=>{ const o=document.createElement('option'); o.value=c; o.textContent=CATS[c]; $('gCat').appendChild(o); });
+  $('guideBtn').textContent='Plant guide · '+KINDS.length+' plants';
+}
+// Set the kind chosen in the form. apply=true also fills the blanks it can (name, water days, feed days).
+function setFormKind(name, apply){
+  formKind=name||''; const k=kindByName(formKind);
+  $('kindBtn').textContent = k ? k.name : 'Choose from '+KINDS.length+' plants';
+  $('fKindNote').textContent = k ? k.note : '';
+  if(apply && k){ if(!$('fName').value.trim()) $('fName').value=k.name; if(!$('fFert').value.trim() && k.feed) $('fFert').value=k.feed; }
+  updateSuggest(false);
+}
+function updateSuggest(apply){
+  const k=kindByName(formKind);
+  if(!k){ $('fSuggest').textContent='Whole number from 1 to 365.'; $('fUseSuggest').hidden=true; return; }
+  const n=suggestEvery(k.days, $('fLight').value, $('fPot').value);
+  $('fSuggest').textContent=`Suggested for a ${k.name.toLowerCase()} in ${$('fLight').value} light, ${$('fPot').value} pot: every ${n} days.`;
+  if(apply || !$('fEvery').value){ $('fEvery').value=n; $('fUseSuggest').hidden=true; }
+  else $('fUseSuggest').hidden = (Number($('fEvery').value)===n);
+}
+$('fUseSuggest').addEventListener('click', ()=>{ const k=kindByName(formKind); if(k){ $('fEvery').value=suggestEvery(k.days, $('fLight').value, $('fPot').value); $('fUseSuggest').hidden=true; } });
+$('kindBtn').addEventListener('click', ()=>openGuide('pick'));
+$('fPhoto').addEventListener('change', ()=>{
+  const file=$('fPhoto').files && $('fPhoto').files[0]; if(!file) return;
+  const img=new Image(); const url=URL.createObjectURL(file);
+  const forId=editingId;
+  img.onload=()=>{ if(editingId!==forId){ URL.revokeObjectURL(url); return; } // shrink to a 320px square JPEG so many photos fit on the phone
+    const S=320; const c=document.createElement('canvas'); c.width=S; c.height=S; const g=c.getContext('2d');
+    const m=Math.min(img.width,img.height); g.drawImage(img,(img.width-m)/2,(img.height-m)/2,m,m,0,0,S,S);
+    formPhoto=c.toDataURL('image/jpeg',0.8); $('fPhotoPreview').style.backgroundImage='url("'+formPhoto+'")'; $('fPhotoRemove').hidden=false; URL.revokeObjectURL(url); };
+  img.onerror=()=>{ $('fErr').textContent='That photo could not be read. Try another.'; URL.revokeObjectURL(url); };
+  img.src=url;
+});
+$('fPhotoRemove').addEventListener('click', ()=>{ formPhoto=null; $('fPhoto').value=''; $('fPhotoPreview').style.backgroundImage=''; $('fPhotoRemove').hidden=true; });
+
+function openForm(p){
+  editingId = p.id;
+  const r=roomOf(p);
+  $('formTitle').textContent = p.pending ? 'New plant'+(r?' in the '+r.name.toLowerCase():'') : 'Edit plant';
+  let nick=NICKS[Math.floor(Math.random()*NICKS.length)]; if(nick===lastNick) nick=NICKS[(NICKS.indexOf(nick)+1)%NICKS.length]; lastNick=nick; $('fName').placeholder = nick;
+  $('fName').value = p.name; $('fEvery').value = p.pending ? '' : p.every; $('fLast').value = p.pending ? '' : p.last;
+  $('fLight').value = p.pending ? ((r&&r.light)||'medium') : (p.light||'medium'); $('fPot').value = p.pot||'medium';
+  $('fFert').value = p.fert&&p.fert.every ? p.fert.every : ''; $('fMist').value = p.mist&&p.mist.every ? p.mist.every : '';
+  formPhoto = p.photo||null; $('fPhoto').value=''; $('fPhotoPreview').style.backgroundImage = formPhoto ? 'url("'+formPhoto+'")' : ''; $('fPhotoRemove').hidden=!formPhoto;
+  setFormKind(p.kind||'', false);
+  $('fErr').textContent='';
+  $('deleteBtn').hidden = !!p.pending; $('deleteBtn').dataset.armed='0'; $('deleteBtn').textContent='Remove plant';
+  $('sheet').classList.add('open');
+  if(!COARSE) setTimeout(()=>$('fName').focus(), 50);
+}
+function closeForm(){ $('sheet').classList.remove('open'); const p=state.plants.find(p=>p.id===editingId); if(p && p.pending){ state.plants=state.plants.filter(x=>x!==p); save(); renderPlan(); } $('hint').textContent=HINT; editingId=null; }
+
+const wholeDays = (raw, label) => { if(raw==='') return {ok:true, n:null}; if(!/^\d+$/.test(raw)) return {ok:false, msg:label+' must be a whole number of days.'}; const n=Number(raw); if(n<1||n>365) return {ok:false, msg:label+' must be between 1 and 365 days.'}; return {ok:true, n}; };
+
+$('form').addEventListener('submit', e=>{
+  e.preventDefault();
+  const name=$('fName').value.trim();
+  const last=$('fLast').value;
+  // Never reshape what was typed: refuse and say why.
+  if(!name){ $('fErr').textContent='Give the plant a nickname.'; return; }
+  const ev=wholeDays($('fEvery').value.trim(), '"Water every"'); if(!ev.ok||ev.n===null){ $('fErr').textContent=ev.msg||'"Water every" needs a number of days.'; return; }
+  const fe=wholeDays($('fFert').value.trim(), '"Feed every"'); if(!fe.ok){ $('fErr').textContent=fe.msg; return; }
+  const mi=wholeDays($('fMist').value.trim(), '"Mist every"'); if(!mi.ok){ $('fErr').textContent=mi.msg; return; }
+  if(last && !/^\d{4}-\d{2}-\d{2}$/.test(last)){ $('fErr').textContent='Last watered must be a real date.'; return; }
+  if(last && daysBetween(last, todayStr())<0){ $('fErr').textContent='Last watered can\'t be in the future.'; return; }
+  const p=state.plants.find(p=>p.id===editingId); if(!p) return;
+  const wasNew=!!p.pending;
+  if(ev.n!==p.every) delete p.nudgeKept;
+  Object.assign(p,{name, every:ev.n, last: last||todayStr(), light:$('fLight').value, pot:$('fPot').value, photo:formPhoto||null, kind:formKind||''});
+  p.fert = fe.n ? { every:fe.n, last:(p.fert&&p.fert.last)||p.last } : null;
+  p.mist = mi.n ? { every:mi.n, last:(p.mist&&p.mist.last)||p.last } : null;
+  delete p.pending; delete p.example;
+  p.room=(roomOf(p)||{}).id||'';
+  if(wasNew){ state.sel=p.id; p.log=[p.last]; }
+  editingId=null; $('sheet').classList.remove('open'); $('hint').textContent=HINT;
+  save(); renderAll();
+});
+
+// ---------- Backup and restore ----------
+function backupText(){ const photos={}; livePlants().forEach(p=>(p.growth||[]).forEach(g=>{ if(photoCache[g.id]) photos[g.id]=photoCache[g.id]; })); return 'PLANTWATER-BACKUP\n'+JSON.stringify({ plants:livePlants(), rooms:state.rooms, roomsV:state.roomsV, season:state.season, v:state.v, photos }); }
+$('copyBtn').addEventListener('click', async ()=>{
+  if(!photosReady){ $('copyMsg').textContent='Photos are still loading. Tap again in a moment.'; return; }
+  const miss=livePlants().reduce((n,p)=>n+(p.growth||[]).filter(g=>!photoCache[g.id]).length,0);
+  const tail = miss ? ' '+miss+(miss===1?' growth photo is':' growth photos are')+' missing from this phone, so not in the backup.' : '';
+  const t=backupText();
+  try{ await navigator.clipboard.writeText(t); $('copyMsg').textContent='Copied. Paste it in a note or a text to yourself.'+tail; }
+  catch(e){ $('backupBox').value=t; $('backupBox').select(); $('copyMsg').textContent='Copy blocked here. The backup is in the box below: select all and copy it.'+tail; }
+});
+// A backup is checked from top to bottom before anything on the phone changes.
+function checkBackup(data){
+  if(!data || typeof data!=='object' || !Array.isArray(data.plants)) return 'The backup has no plants in it.';
+  const isDay=s=>typeof s==='string' && /^\d{4}-\d{2}-\d{2}$/.test(s) && !isNaN(parseDay(s));
+  const isN=n=>typeof n==='number' && isFinite(n);
+  const isImg=s=>typeof s==='string' && s.startsWith('data:image/') && !/["'\\\s()]/.test(s);
+  const isEvery=n=>Number.isInteger(n) && n>=1 && n<=365;
+  const isId=s=>typeof s==='string' && /^[A-Za-z0-9_-]{1,40}$/.test(s);
+  const floors=FLOORS.map(f=>f.id), ids={};
+  for(const p of data.plants){
+    if(!p || typeof p!=='object' || !isId(p.id) || ids[p.id]) return 'A plant in the backup has no id, or two plants share one.';
+    ids[p.id]=1;
+    if(typeof p.name!=='string' || !p.name.trim()) return 'A plant in the backup has no name.';
+    const who='"'+p.name.slice(0,40)+'"';
+    if(!isEvery(p.every)) return who+' has a watering schedule that is not 1 to 365 days.';
+    if(!isDay(p.last)) return who+' has no valid last-watered date.';
+    if(!floors.includes(p.floor)) return who+' is on a floor this app does not have.';
+    if((p.x!=null && !isN(p.x)) || (p.y!=null && !isN(p.y))) return who+' has a damaged spot on the plan.';
+    if(p.photo!=null && !isImg(p.photo)) return who+' has a photo that is not a picture.';
+    if(p.log!=null && (!Array.isArray(p.log) || !p.log.every(isDay))) return who+' has a damaged watering log.';
+    if(p.snooze!=null && !isDay(p.snooze)) return who+' has a damaged snooze date.';
+    for(const k of ['fert','mist']) if(p[k]!=null && (typeof p[k]!=='object' || !isEvery(p[k].every) || (p[k].last!=null && !isDay(p[k].last)))) return who+' has a damaged feed or mist schedule.';
+    if(p.growth!=null && (!Array.isArray(p.growth) || !p.growth.every(g=>g && typeof g==='object' && isId(g.id) && isDay(g.date) && (g.note==null || typeof g.note==='string') && (g.data==null || isImg(g.data))))) return who+' has a damaged growth log.';
+  }
+  if(data.rooms!=null){
+    if(typeof data.rooms!=='object') return 'The rooms in the backup are damaged.';
+    for(const f of floors){ const rs=data.rooms[f]; if(!Array.isArray(rs) || !rs.every(r=>r && typeof r==='object' && isId(r.id) && typeof r.name==='string' && [r.x,r.y,r.w,r.h].every(isN) && r.w>0 && r.h>0)) return 'The rooms in the backup are damaged.'; }
+  }
+  if(data.season!=null && !Object.prototype.hasOwnProperty.call(SEASON_F, data.season)) return 'The season in the backup is not one this app knows.';
+  if(data.photos!=null && (typeof data.photos!=='object' || !Object.values(data.photos).every(isImg))) return 'A growth photo in the backup is damaged.';
+  return '';
+}
+let armedBackup=null;
+function disarmRestore(){ armedBackup=null; $('restoreBtn').textContent='Restore from pasted text'; }
+$('backupBox').addEventListener('input', ()=>{ if(armedBackup!==null){ disarmRestore(); $('restoreMsg').textContent='The text changed. Tap Restore again.'; } });
+$('restoreBtn').addEventListener('click', async ()=>{
+  const raw=$('backupBox').value.trim(); const msg=$('restoreMsg'), btn=$('restoreBtn');
+  if(!raw){ disarmRestore(); msg.textContent='Paste a backup in the box first.'; return; }
+  if(!raw.startsWith('PLANTWATER-BACKUP')){ disarmRestore(); msg.textContent='That is not a backup from this app.'; return; }
+  let data; try{ data=JSON.parse(raw.slice('PLANTWATER-BACKUP'.length)); }catch(e){ disarmRestore(); msg.textContent='The backup text is damaged. Paste it again, whole.'; return; }
+  const bad=checkBackup(data); if(bad){ disarmRestore(); msg.textContent=bad+' Nothing was changed.'; return; }
+  if(armedBackup!==raw){ armedBackup=raw; btn.textContent='Tap again to replace everything'; msg.textContent='This replaces what is on the phone now with the '+data.plants.length+(data.plants.length===1?' plant':' plants')+' in the backup.'; return; }
+  btn.disabled=true; msg.textContent='Restoring. Keep the app open.'; document.documentElement.classList.add('busy'); // nothing else can be tapped until the restore has finished
+  const old={ plants:state.plants, rooms:state.rooms, roomsV:state.roomsV, season:state.season, sel:state.sel };
+  const ph=data.photos||{};
+  const plants=data.plants.map(p=>{ const q=Object.assign({},p); delete q.undo; delete q.pending; delete q.nudgeKept; if(!q.light) q.light='medium'; if(!q.pot) q.pot='medium'; if(!Array.isArray(q.log)) q.log=[]; if(Array.isArray(q.growth)) q.growth=q.growth.map(g=>Object.assign({},g)); return q; });
+  // Photos first, and wait for each one: the plant list is only committed once every photo is stored.
+  for(const p of plants) for(const g of (p.growth||[])){ const d=ph[g.id]||g.data; if(!d) continue; const ok=await idbPut(g.id,d); if(ok) delete g.data; else g.data=d; photoCache[g.id]=d; }
+  state.plants=plants; if(data.rooms) state.rooms=data.rooms; state.roomsV=data.roomsV||2; state.season=data.season||'normal'; state.sel=null;
+  Object.keys(state.rooms).forEach(f=>state.rooms[f].forEach(r=>{ if(!r.light) r.light='medium'; }));
+  ensureSpots(); btn.disabled=false; disarmRestore(); document.documentElement.classList.remove('busy');
+  if(!save()){ Object.assign(state,old); msg.textContent='The backup did not fit on this phone, so nothing was changed. Remove some photos from the backup source and try again.'; renderAll(); return; }
+  $('backupBox').value=''; msg.textContent='Restored '+state.plants.length+(state.plants.length===1?' plant.':' plants.'); renderAll();
+});
+
+// ---------- Photo store ----------
+// Growth photos live in the phone's IndexedDB (room for hundreds); the plant list stays small in localStorage.
+// Every photo is also held in photoCache so screens and Backup never wait on the database.
+let idb=null, photosReady=false; const photoCache={};
+function idbOpen(){ return new Promise(res=>{ try{ const r=indexedDB.open('plantwater',1); r.onupgradeneeded=()=>r.result.createObjectStore('photos'); r.onsuccess=()=>res(r.result); r.onerror=()=>res(null); r.onblocked=()=>res(null); }catch(e){ res(null); } }); }
+function idbAll(){ return new Promise(res=>{ if(!idb) return res(); try{ const rq=idb.transaction('photos').objectStore('photos').openCursor(); rq.onsuccess=()=>{ const c=rq.result; if(c){ if(typeof c.value==='string') photoCache[c.key]=c.value; c.continue(); } else res(); }; rq.onerror=()=>res(); }catch(e){ res(); } }); }
+function idbPut(id,data){ return new Promise(res=>{ if(!idb) return res(false); try{ const tx=idb.transaction('photos','readwrite'); tx.objectStore('photos').put(data,id); tx.oncomplete=()=>res(true); tx.onerror=()=>res(false); tx.onabort=()=>res(false); }catch(e){ res(false); } }); }
+function idbDel(id){ try{ if(idb) idb.transaction('photos','readwrite').objectStore('photos').delete(id); }catch(e){} }
+const bg = d => (typeof d==='string' && d.startsWith('data:image/')) ? 'url("'+d+'")' : '';
+
+// ---------- Plant guide ----------
+let guideMode='browse', entryBack='list', entryKind=null, guideTop=0;
+function openGuide(mode){
+  guideMode=mode; $('gTitle').textContent = mode==='pick' ? 'Choose a plant' : 'Plant guide';
+  $('gSearch').value=''; $('gCat').value=''; $('gList').hidden=false; $('gEntry').hidden=true;
+  renderGuide(); $('guideSheet').classList.add('open'); $('guideSheet').querySelector('.panel').scrollTop=0;
+}
+function closeGuide(){ $('guideSheet').classList.remove('open'); }
+function renderGuide(){
+  const q=$('gSearch').value.trim().toLowerCase(), c=$('gCat').value;
+  const rows=KINDS.filter(k=>(!c||k.cat===c) && (!q || k.name.toLowerCase().includes(q) || k.latin.toLowerCase().includes(q))).sort((a,b)=>a.name.localeCompare(b.name));
+  $('gCount').textContent = rows.length+(rows.length===1?' plant':' plants')+((q||c)?' found':' in the guide');
+  const ul=$('gItems'); ul.innerHTML='';
+  if(!rows.length){ const li=document.createElement('li'); li.className='empty'; li.style.display='block'; li.textContent='No plant by that name. Try a shorter word, or pick "Every type".'; ul.appendChild(li); return; }
+  rows.forEach(k=>{
+    const li=document.createElement('li'); li.tabIndex=0;
+    li.innerHTML='<div><b></b><small></small></div><span class="when"></span>';
+    li.querySelector('b').textContent=k.name; li.querySelector('small').textContent=k.latin;
+    li.querySelector('.when').textContent='every '+k.days+(k.days===1?' day':' days');
+    li.addEventListener('click',()=>openEntry(k,'list'));
+    li.addEventListener('keydown',e=>{ if(e.key==='Enter'||e.key===' '){ e.preventDefault(); openEntry(k,'list'); } });
+    ul.appendChild(li);
+  });
+}
+function openEntry(k, back){
+  if(back==='list') guideTop=$('guideSheet').querySelector('.panel').scrollTop;
+  entryKind=k; entryBack=back;
+  $('eName').textContent=k.name; $('eLatin').textContent=k.latin+' · '+CATS[k.cat]; $('eNote').textContent=k.note;
+  const facts=[
+    ['Water', 'Every '+k.days+(k.days===1?' day':' days')+' to start'],
+    ['Light', { low:'Low light is fine', medium:'Medium, indirect light', bright:'Bright light' }[k.light]],
+    ['Feed', k.feed ? 'Every '+k.feed+' days in spring and summer' : 'No plant food needed'],
+    ['Humidity', ['Dry air is fine','Likes a misting now and then','Needs humid air; mist it or keep it near other plants'][k.humid]],
+    ['Care', ['','Easy','Takes some attention','Fussy'][k.level]],
+    ['Pets', k.pet==='T' ? 'Toxic to cats and dogs if chewed' : k.pet==='S' ? 'Considered safe for cats and dogs' : 'Not sure. Keep it out of reach until you check.'],
+  ];
+  const dl=$('eFacts'); dl.innerHTML='';
+  facts.forEach(([t,d])=>{ const row=document.createElement('div'); const dt=document.createElement('dt'); dt.textContent=t; const dd=document.createElement('dd'); dd.textContent=d; row.appendChild(dt); row.appendChild(dd); dl.appendChild(row); });
+  $('eUse').hidden = guideMode!=='pick';
+  $('gList').hidden=true; $('gEntry').hidden=false; $('guideSheet').querySelector('.panel').scrollTop=0;
+}
+$('guideBtn').addEventListener('click', ()=>openGuide('browse'));
+$('gBack').addEventListener('click', closeGuide);
+$('guideSheet').addEventListener('click', e=>{ if(e.target===$('guideSheet')) closeGuide(); });
+$('gSearch').addEventListener('input', renderGuide);
+$('gCat').addEventListener('change', renderGuide);
+$('eBack').addEventListener('click', ()=>{ if(entryBack==='list'){ $('gEntry').hidden=true; $('gList').hidden=false; $('guideSheet').querySelector('.panel').scrollTop=guideTop; } else closeGuide(); });
+$('eUse').addEventListener('click', ()=>{ if(entryKind) setFormKind(entryKind.name, true); closeGuide(); });
+$('aboutBtn').addEventListener('click', ()=>{
+  const p=state.plants.find(p=>p.id===state.sel); const k=p && kindByName(p.kind); if(!k) return;
+  guideMode='browse'; openEntry(k,'card'); $('guideSheet').classList.add('open');
+});
+
+// ---------- Growth log ----------
+let growId=null;
+function openGrow(p){ growId=p.id; $('grTitle').textContent=p.name+': growth log'; $('grErr').textContent=''; $('grFile').value=''; renderGrow(); $('growSheet').classList.add('open'); $('growSheet').querySelector('.panel').scrollTop=0; }
+function closeGrow(){ $('growSheet').classList.remove('open'); growId=null; }
+function renderGrow(){
+  const p=state.plants.find(x=>x.id===growId); if(!p) return;
+  if(!Array.isArray(p.growth)) p.growth=[];
+  const g=p.growth, first=g[g.length-1], last=g[0];
+  $('grPair').hidden = g.length<2;
+  if(g.length>=2){
+    $('grFirst').style.backgroundImage=bg(photoCache[first.id]); $('grLast').style.backgroundImage=bg(photoCache[last.id]);
+    $('grFirstCap').textContent='First · '+fmtDay(first.date); const span=daysBetween(first.date,last.date);
+    $('grLastCap').textContent='Latest · '+fmtDay(last.date)+(span>0?' · '+span+(span===1?' day':' days')+' later':'');
+  }
+  $('grCount').textContent = g.length ? g.length+(g.length===1?' photo':' photos')+', newest first' : 'No photos yet. Take one today and another in a few weeks to see the change.';
+  const ul=$('grItems'); ul.innerHTML='';
+  g.forEach(e=>{
+    const li=document.createElement('li');
+    const ph=document.createElement('div'); ph.className='ph'; ph.style.backgroundImage=bg(photoCache[e.id]); ph.setAttribute('role','img'); ph.setAttribute('aria-label', p.name+' on '+fmtDay(e.date));
+    const info=document.createElement('div'); info.className='info';
+    const head=document.createElement('div'); const b=document.createElement('b'); b.textContent=fmtDay(e.date)+', '+parseDay(e.date).getFullYear();
+    const sm=document.createElement('small'); const d=daysBetween(first.date,e.date); sm.textContent = photoCache[e.id] ? (e===first ? 'First photo' : 'Day '+d) : 'This photo is not on this phone';
+    head.appendChild(b); head.appendChild(sm);
+    const note=document.createElement('input'); note.type='text'; note.id='gn-'+e.id; note.value=e.note||''; note.placeholder='Add a note'; note.autocomplete='off'; note.setAttribute('aria-label','Note for '+fmtDay(e.date));
+    note.addEventListener('change',()=>{ e.note=note.value; save(); });
+    const rm=document.createElement('button'); rm.type='button'; rm.className='btn danger small'; rm.textContent='Remove';
+    rm.addEventListener('click',()=>{ if(rm.dataset.armed!=='1'){ rm.dataset.armed='1'; rm.textContent='Tap again'; return; } const before=p.growth; p.growth=p.growth.filter(x=>x!==e); if(!save()){ p.growth=before; $('grErr').textContent='Could not save that change.'; return; } idbDel(e.id); delete photoCache[e.id]; renderGrow(); renderDetail(); });
+    info.appendChild(head); info.appendChild(note); info.appendChild(rm); li.appendChild(ph); li.appendChild(info); ul.appendChild(li);
+  });
+}
+$('growBtn').addEventListener('click', ()=>{ const p=state.plants.find(p=>p.id===state.sel); if(p) openGrow(p); });
+$('grBack').addEventListener('click', closeGrow);
+$('growSheet').addEventListener('click', e=>{ if(e.target===$('growSheet')) closeGrow(); });
+$('grFile').addEventListener('change', ()=>{
+  const file=$('grFile').files && $('grFile').files[0]; const p=state.plants.find(x=>x.id===growId); if(!file||!p) return;
+  const img=new Image(); const url=URL.createObjectURL(file);
+  img.onload=async ()=>{ // shrink to 560px on the long side so a long log still fits on the phone
+    const M=560, sc=Math.min(1, M/Math.max(img.width,img.height)); const c=document.createElement('canvas'); c.width=Math.max(1,Math.round(img.width*sc)); c.height=Math.max(1,Math.round(img.height*sc));
+    c.getContext('2d').drawImage(img,0,0,c.width,c.height); const data=c.toDataURL('image/jpeg',0.75); URL.revokeObjectURL(url);
+    const e={ id:'g'+uid(), date:todayStr(), note:'' }; photoCache[e.id]=data;
+    const ok=await idbPut(e.id,data); if(!ok) e.data=data;
+    if(!Array.isArray(p.growth)) p.growth=[]; p.growth.unshift(e);
+    if(!save()){ p.growth.shift(); delete photoCache[e.id]; idbDel(e.id); $('grErr').textContent='This phone is out of room for photos. Copy a backup, then remove some older photos.'; }
+    else $('grErr').textContent='';
+    $('grFile').value=''; renderGrow(); renderDetail();
+  };
+  img.onerror=()=>{ $('grErr').textContent='That photo could not be read. Try another.'; URL.revokeObjectURL(url); };
+  img.src=url;
+});
+
+// ---------- Stay current, and keep the page still behind a sheet ----------
+let shownDay=todayStr();
+function freshen(){ if(todayStr()!==shownDay){ shownDay=todayStr(); renderAll(); } }
+document.addEventListener('visibilitychange', ()=>{ if(!document.hidden) freshen(); });
+window.addEventListener('pageshow', freshen);
+setInterval(freshen, 60000);
+const lockObs=new MutationObserver(()=>document.documentElement.classList.toggle('locked', !!document.querySelector('.sheet.open')));
+document.querySelectorAll('.sheet').forEach(sh=>{ lockObs.observe(sh,{attributes:true,attributeFilter:['class']}); sh.addEventListener('touchmove', e=>{ if(e.target===sh) e.preventDefault(); }, {passive:false}); });
+
+let lastW=0; window.addEventListener('resize',()=>{ const w=$('plan').clientWidth; if(w!==lastW){ lastW=w; renderPlan(); } });
+
+// ---------- Keep state across a republish ----------
+function snapshot(){ try{ window.claude?.hot?.snapshot?.(()=>state); }catch(e){} }
+function start(hot){
+  load();
+  if(hot && Array.isArray(hot.plants)) { state=Object.assign(state,hot); if(!state.rooms) state.rooms=defaultRooms(); ensureSpots(); }
+  state.plants.forEach(p=>(p.growth||[]).forEach(g=>{ if(g.data) photoCache[g.id]=g.data; }));
+  fillKinds(); renderAll();
+  if(!storageWorks()) saveWarn(true);
+  idbOpen().then(d=>{ idb=d; return idbAll(); }).then(()=>{ photosReady=true; if(growId) renderGrow(); });
+}
+if(window.claude?.hot?.ready) window.claude.hot.ready(start); else start(window.claude?.hot?.data ?? {});
+</script>
+</body>
+</html>
