@@ -1011,9 +1011,10 @@ function renderDetail(){
   [['fert','Feed','Fed'],['mist','Mist','Misted']].forEach(([k,label,done])=>{
     const cs=careStatus(p,k); if(!cs) return;
     const row=document.createElement('div');
-    row.innerHTML=`<span>${label} every ${p[k].every} days: <span class="pill ${cs.cls}">${esc(cs.text)}</span></span>`;
-    const b=document.createElement('button'); b.className='btn secondary small'; b.textContent=done; b.type='button';
-    b.addEventListener('click',()=>{ p[k].last=todayStr(); save(); renderAll(); });
+    const today=p[k].last===todayStr(); const canUndo=today && 'prev' in p[k];
+    row.innerHTML=`<span>${label} every ${p[k].every} days: <span class="pill ${cs.cls}">${esc(today ? done+' today' : cs.text)}</span></span>`;
+    const b=document.createElement('button'); b.className='btn secondary small'; b.textContent=canUndo?'Undo':done; b.type='button'; b.style.minWidth='84px';
+    b.addEventListener('click',()=>{ if(canUndo){ p[k].last=p[k].prev; delete p[k].prev; } else { p[k].prev=p[k].last||p.last; p[k].last=todayStr(); } save(); renderAll(); });
     row.appendChild(b); $('dCare').appendChild(row);
   });
   // Nudge
