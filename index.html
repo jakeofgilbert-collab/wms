@@ -423,6 +423,12 @@ html.busy body{pointer-events:none}
       <input type="date" id="fLast">
       <small>Leave blank if you don't remember; it counts as today.</small>
     </div>
+    <div class="field" id="fNextWrap">
+      <label for="fNext">Water next on</label>
+      <input type="date" id="fNext">
+      <small>Not yet sets this. Leave it blank to follow the regular schedule.</small>
+      <button type="button" class="btn link small" id="fNextClear" style="align-self:flex-start">Back to the regular schedule</button>
+    </div>
     <div class="two">
       <div class="field">
         <label for="fFert">Feed every (days)</label>
@@ -1218,8 +1224,12 @@ $('fPhoto').addEventListener('change', ()=>{
 });
 $('fPhotoRemove').addEventListener('click', ()=>{ formPhoto=null; $('fPhoto').value=''; $('fPhotoPreview').style.backgroundImage=''; $('fPhotoRemove').hidden=true; });
 
+$('fNextClear').addEventListener('click', ()=>{ $('fNext').value=''; });
+
 function openForm(p){
   editingId = p.id;
+  $('fNextWrap').hidden = !!p.pending;
+  $('fNext').value = (!p.pending && p.snooze && daysBetween(shift(p.last, effEvery(p)), p.snooze)>0) ? p.snooze : '';
   const r=roomOf(p);
   $('formTitle').textContent = p.pending ? 'New plant'+(r?' in the '+r.name.toLowerCase():'') : 'Edit plant';
   let nick=NICKS[Math.floor(Math.random()*NICKS.length)]; if(nick===lastNick) nick=NICKS[(NICKS.indexOf(nick)+1)%NICKS.length]; lastNick=nick; $('fName').placeholder = nick;
@@ -1248,10 +1258,17 @@ $('form').addEventListener('submit', e=>{
   const mi=wholeDays($('fMist').value.trim(), '"Mist every"'); if(!mi.ok){ $('fErr').textContent=mi.msg; return; }
   if(last && !/^\d{4}-\d{2}-\d{2}$/.test(last)){ $('fErr').textContent='Last watered must be a real date.'; return; }
   if(last && daysBetween(last, todayStr())<0){ $('fErr').textContent='Last watered can\'t be in the future.'; return; }
+  const next=$('fNext').value;
+  if(next){
+    if(!/^\d{4}-\d{2}-\d{2}$/.test(next)){ $('fErr').textContent='Water next on must be a real date.'; return; }
+    if(daysBetween(todayStr(), next)<0){ $('fErr').textContent='Water next on can\'t be in the past.'; return; }
+    const reg=shift(last||todayStr(), effEvery({every:ev.n}));
+    if(daysBetween(reg, next)<=0){ $('fErr').textContent='Water next on has to be later than the regular schedule ('+fmtDay(reg)+'). Leave it blank to follow the schedule.'; return; }
+  }
   const p=state.plants.find(p=>p.id===editingId); if(!p) return;
   const wasNew=!!p.pending;
   if(ev.n!==p.every) delete p.nudgeKept;
-  Object.assign(p,{name, every:ev.n, last: last||todayStr(), light:$('fLight').value, pot:$('fPot').value, photo:formPhoto||null, kind:formKind||''});
+  Object.assign(p,{name, every:ev.n, last: last||todayStr(), light:$('fLight').value, pot:$('fPot').value, photo:formPhoto||null, kind:formKind||'', snooze: next||null});
   p.fert = fe.n ? { every:fe.n, last:(p.fert&&p.fert.last)||p.last } : null;
   p.mist = mi.n ? { every:mi.n, last:(p.mist&&p.mist.last)||p.last } : null;
   delete p.pending; delete p.example;
