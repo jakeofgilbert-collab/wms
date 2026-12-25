@@ -259,6 +259,8 @@ input[type=file]{width:100%;color:var(--ink)}
 
 /* ---------- Round two: steady heights, scroll lock, save warning ---------- */
 html.locked{overflow:hidden}
+/* Nothing picked: the card is just its two lines, with no empty rows held open. */
+.card.empty #dStatus,.card.empty .actions,.card.empty .links,.card.empty .more,.card.empty #dLog,.card.empty .head .btn{display:none}
 html.busy body{pointer-events:none}
 .card #dStatus{display:flex;flex-direction:column;align-items:flex-start;gap:6px;min-height:58px}
 .card #dLog{min-height:40px}
@@ -996,6 +998,7 @@ function renderDetail(){
   const gN = p && Array.isArray(p.growth) ? p.growth.length : 0;
   $('growBtn').disabled=!p; $('growBtn').textContent = gN ? 'Growth log · '+gN+(gN===1?' photo':' photos') : 'Growth log';
   $('aboutBtn').disabled=!(p && kindByName(p.kind));
+  $('detail').classList.toggle('empty', !p);
   if(!p){ $('dName').textContent='Tap a plant'; $('dMeta').textContent='Pick a dot on the plan or a plant in the list below.'; $('dStatus').innerHTML=''; $('waterBtn').disabled=true; $('editBtn').disabled=true; return; }
   const st=status(p); const r=roomOf(p); const fl=floorDef(p.floor); const eff=effEvery(p);
   $('dName').textContent=p.name;
