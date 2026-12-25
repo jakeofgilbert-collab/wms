@@ -202,7 +202,7 @@ select,input[type=text],input[type=date],textarea{border-radius:14px}
 .btn.primary{background:var(--go);border-color:var(--go);color:#2A1B3D}
 .btn.danger{color:var(--due-text);border-color:var(--due-text)}
 .btn[disabled]{background:transparent}
-.btn.primary[disabled]{background:var(--tip)}
+.btn.primary[disabled]{background:transparent;color:var(--go);border-color:var(--go)}
 .list li{border-radius:16px;border-color:var(--line-quiet)}
 .list li.sel{border-color:var(--ink)}
 .list li .when.due{color:var(--due-text)}
@@ -1452,6 +1452,8 @@ function start(hot){
   load();
   if(hot && Array.isArray(hot.plants)) { state=Object.assign(state,hot); if(!state.rooms) state.rooms=defaultRooms(); ensureSpots(); }
   state.plants.forEach(p=>(p.growth||[]).forEach(g=>{ if(g.data) photoCache[g.id]=g.data; }));
+  // Open with a plant already picked (the one due soonest on this floor), so the card is never empty.
+  if(!state.plants.some(p=>p.id===state.sel && !p.pending)){ const first=livePlants().filter(p=>p.floor===state.floor).sort((a,b)=>status(a).left-status(b).left)[0]; state.sel=first?first.id:null; }
   fillKinds(); renderAll();
   if(!storageWorks()) saveWarn(true);
   idbOpen().then(d=>{ idb=d; return idbAll(); }).then(()=>{ photosReady=true; if(growId) renderGrow(); });
