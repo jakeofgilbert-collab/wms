@@ -1684,7 +1684,7 @@ async function shareJoin(){
     sync={ house:code, name, rev:0, meta:{}, up:{} }; snap={};
     applyItems(r.items); sync.rev=Number.isInteger(r.rev)?r.rev:0; syncState='ok'; syncAt=Date.now(); saveSync();
     const first=livePlants().filter(p=>p.floor===state.floor).sort((a,b)=>status(a).left-status(b).left)[0]; state.sel=first?first.id:null; saveLocal();
-    linkCode=null; joinArmed=''; $('shJoin').textContent='Join'; $('shCode').value=''; $('shErr').textContent=''; renderAll(); renderShare(); queueSync(0);
+    linkCode=null; joinArmed=''; $('shJoin').textContent='Join'; $('shCode').value=''; $('shErr').textContent=''; renderAll(); renderShare(); closeShare(); queueSync(0); // joined: land on the plants
   }catch(e){ $('shErr').textContent=shareFail(e)+' Nothing was changed.'; }
   finally{ shareWorking=false; }
 }
