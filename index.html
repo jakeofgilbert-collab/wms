@@ -267,6 +267,11 @@ html.busy body{pointer-events:none}
 .hint{min-height:104px}
 .btn.small.danger{white-space:normal}
 .savewarn{position:fixed;left:0;right:0;bottom:0;z-index:20;margin:0;padding:12px 16px calc(12px + env(safe-area-inset-bottom));background:var(--due);color:#2A1B3D;font-weight:700;font-size:15px}
+.stack{display:flex;flex-direction:column;gap:16px}
+#shareSheet ol{margin:0;padding-left:22px;display:flex;flex-direction:column;gap:6px}
+#shareSheet .btn{align-self:flex-start}
+#shStatus{min-height:60px}
+#shareMsg{min-height:40px}
 </style>
 </head>
 <body>
@@ -354,6 +359,11 @@ html.busy body{pointer-events:none}
       </select>
       <small>Changes every plant's timing at once. The number you typed per plant stays as it is.</small>
     </div>
+    <div class="field" id="shareField" hidden>
+      <label for="shareBtn">Sharing</label>
+      <button class="btn secondary small" id="shareBtn" type="button" style="align-self:flex-start">Share with your household</button>
+      <small id="shareMsg"></small>
+    </div>
     <details>
       <summary>Backup and restore</summary>
       <div class="field" style="margin-top:10px">
@@ -376,7 +386,7 @@ html.busy body{pointer-events:none}
         <li>Tap "Add to Home Screen," then Add.</li>
       </ol>
     </details>
-    <p class="note">Everything saves on this phone. Use Backup now and then.</p>
+    <p class="note" id="saveNote">Everything saves on this phone. Use Backup now and then.</p>
   </footer>
 </div>
 
@@ -487,6 +497,49 @@ html.busy body{pointer-events:none}
       <dl class="facts" id="eFacts"></dl>
       <p class="note">Schedules are starting points for a pot indoors; the app learns the real rhythm from the log. Pet notes are a general guide, so check the ASPCA plant list before trusting one.</p>
       <div class="actions"><button type="button" class="btn primary" id="eUse">Use this plant</button></div>
+    </div>
+  </div>
+</div>
+
+<div class="sheet" id="shareSheet">
+  <div class="panel">
+    <div class="view">
+      <div class="row between" style="align-items:flex-start"><h2>Sharing</h2><button type="button" class="btn secondary small" id="shBack">Back</button></div>
+      <p id="shIntro"></p>
+      <div class="field">
+        <label for="shName">Your first name</label>
+        <input type="text" id="shName" autocomplete="given-name" maxlength="20">
+        <small>So the other phone can say who watered.</small>
+      </div>
+      <div class="stack" id="shOff">
+        <button type="button" class="btn primary" id="shStart">Start sharing these plants</button>
+        <div class="field">
+          <label for="shCode" id="shCodeLabel">Or join with a link someone sent you</label>
+          <input type="text" id="shCode" placeholder="Paste the link here" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false">
+          <small id="shJoinNote">Joining replaces the plants on this phone with the shared ones.</small>
+        </div>
+        <button type="button" class="btn secondary" id="shJoin">Join</button>
+      </div>
+      <div class="stack" id="shOn" hidden>
+        <p class="note" id="shStatus"></p>
+        <div class="field">
+          <label for="shLink">Link for the other phone</label>
+          <input type="text" id="shLink" readonly>
+          <small id="shLinkMsg">Anyone with this link can see and change these plants, so send it only to your household.</small>
+        </div>
+        <button type="button" class="btn primary" id="shSend">Send the link</button>
+        <button type="button" class="btn secondary" id="shCopy">Copy the link</button>
+        <div>
+          <p style="font-weight:600;margin-bottom:6px">On the other iPhone</p>
+          <ol>
+            <li>Open the link in Safari.</li>
+            <li>Tap the Share button, then "Add to Home Screen," then Add.</li>
+            <li>Open the app from the home screen, type a name and tap Join.</li>
+          </ol>
+        </div>
+        <button type="button" class="btn danger small" id="shStop">Stop sharing on this phone</button>
+      </div>
+      <p class="err" id="shErr" role="alert"></p>
     </div>
   </div>
 </div>
@@ -866,7 +919,8 @@ function load(){
   state.plants.forEach(p=>{ if(!p.light) p.light='medium'; if(!p.pot) p.pot='medium'; if(!Array.isArray(p.log)) p.log=[]; });
   ensureSpots();
 }
-function save(){ try{ localStorage.setItem(KEY, JSON.stringify(state)); saveWarn(false); return true; }catch(e){ console.warn('save failed', e); saveWarn(true); return false; } }
+function saveLocal(){ try{ localStorage.setItem(KEY, JSON.stringify(state)); saveWarn(false); return true; }catch(e){ console.warn('save failed', e); saveWarn(true); return false; } }
+function save(){ const ok=saveLocal(); if(sync.house) track(); return ok; }
 function saveWarn(on){ const el=document.getElementById('saveWarn'); if(el) el.hidden=!on; }
 function storageWorks(){ try{ localStorage.setItem(KEY+'.probe','1'); localStorage.removeItem(KEY+'.probe'); return true; }catch(e){ return false; } }
 
@@ -1011,16 +1065,16 @@ function renderDetail(){
   $('dMeta').textContent=placeOf(p)+(fl?', '+fl.name.toLowerCase():'')+' · every '+p.every+(p.every===1?' day':' days')+(eff!==p.every?' ('+eff+' in '+state.season+' mode)':'')+' · '+p.light+' light, '+p.pot+' pot';
   if(p.photo){ $('dPhoto').hidden=false; $('dPhoto').style.backgroundImage='url("'+p.photo+'")'; }
   const ago=daysBetween(p.last, todayStr());
-  $('dStatus').innerHTML='<span class="pill '+st.cls+'">'+esc(st.text)+'</span><span>Last watered '+(ago===0?'today':ago===1?'yesterday':ago+' days ago')+'</span>';
+  $('dStatus').innerHTML='<span class="pill '+st.cls+'">'+esc(st.text)+'</span><span>Last watered '+(ago===0?'today':ago===1?'yesterday':ago+' days ago')+byOther(p.lastBy)+'</span>';
   $('waterBtn').disabled=false; $('editBtn').disabled=false;
   // Feed and mist rows
   [['fert','Feed','Fed'],['mist','Mist','Misted']].forEach(([k,label,done])=>{
     const cs=careStatus(p,k); if(!cs) return;
     const row=document.createElement('div');
     const today=p[k].last===todayStr(); const canUndo=today && 'prev' in p[k];
-    row.innerHTML=`<span>${label} every ${p[k].every} days: <span class="pill ${cs.cls}">${esc(today ? done+' today' : cs.text)}</span></span>`;
+    row.innerHTML=`<span>${label} every ${p[k].every} days: <span class="pill ${cs.cls}">${esc(today ? done+' today' : cs.text)}</span>${today ? byOther(p[k].by) : ''}</span>`;
     const b=document.createElement('button'); b.className='btn secondary small'; b.textContent=canUndo?'Undo':done; b.type='button'; b.style.minWidth='84px';
-    b.addEventListener('click',()=>{ if(canUndo){ p[k].last=p[k].prev; delete p[k].prev; } else { p[k].prev=p[k].last||p.last; p[k].last=todayStr(); } save(); renderAll(); });
+    b.addEventListener('click',()=>{ if(canUndo){ p[k].last=p[k].prev; delete p[k].prev; delete p[k].by; } else { p[k].prev=p[k].last||p.last; p[k].last=todayStr(); if(sync.house && sync.name) p[k].by=sync.name; else delete p[k].by; } save(); renderAll(); });
     row.appendChild(b); $('dCare').appendChild(row);
   });
   // Nudge
@@ -1030,7 +1084,7 @@ function renderDetail(){
   const mk=(t,fn,off)=>{ const b=document.createElement('button'); b.className='btn secondary small'; b.type='button'; b.textContent=t; b.disabled=!!off; b.addEventListener('click',fn); links.appendChild(b); };
   mk('Watered yesterday', ()=>{ water(p, shift(todayStr(),-1)); });
   mk('Not yet', ()=>{ const due=shift(p.last, eff); const cur=(p.snooze && daysBetween(due,p.snooze)>0) ? p.snooze : due; const base = daysBetween(todayStr(),cur)<0 ? todayStr() : cur; p.snooze=shift(base,2); save(); renderAll(); });
-  mk('Undo', ()=>{ if(!p.undo) return; p.last=p.undo.last; p.snooze=p.undo.snooze||null; if(p.log[0]===p.undo.logged) p.log.shift(); delete p.undo; save(); renderAll(); }, !p.undo);
+  mk('Undo', ()=>{ if(!p.undo) return; p.last=p.undo.last; p.snooze=p.undo.snooze||null; if(p.undo.by) p.lastBy=p.undo.by; else delete p.lastBy; if(p.log[0]===p.undo.logged) p.log.shift(); delete p.undo; save(); renderAll(); }, !p.undo);
   const log=(p.log||[]).slice(0,5);
   const sn = p.snooze && daysBetween(todayStr(),p.snooze)>0 ? 'Snoozed to '+fmtDay(p.snooze)+' · ' : '';
   $('dLog').textContent = sn + (log.length ? 'Watered: '+log.map(fmtDay).join(', ') : 'No waterings logged yet.');
@@ -1039,8 +1093,9 @@ function renderDetail(){
 function water(p, day){
   day=day||todayStr();
   if(p.last===day && p.log && p.log[0]===day) return; // already logged for that day: a second tap must not eat the undo
-  p.undo={ last:p.last, snooze:p.snooze||null, logged:day };
+  p.undo={ last:p.last, snooze:p.snooze||null, logged:day, by:p.lastBy||null };
   p.last=day; p.snooze=null;
+  if(sync.house && sync.name) p.lastBy=sync.name; else delete p.lastBy;
   p.log=p.log||[]; if(p.log[0]!==day){ p.log.unshift(day); p.log=p.log.slice(0,20); }
   save(); renderAll();
 }
@@ -1432,7 +1487,7 @@ function renderGrow(){
     const note=document.createElement('input'); note.type='text'; note.id='gn-'+e.id; note.value=e.note||''; note.placeholder='Add a note'; note.autocomplete='off'; note.setAttribute('aria-label','Note for '+fmtDay(e.date));
     note.addEventListener('change',()=>{ e.note=note.value; save(); });
     const rm=document.createElement('button'); rm.type='button'; rm.className='btn danger small'; rm.textContent='Remove';
-    rm.addEventListener('click',()=>{ if(rm.dataset.armed!=='1'){ rm.dataset.armed='1'; rm.textContent='Tap again'; return; } const before=p.growth; p.growth=p.growth.filter(x=>x!==e); if(!save()){ p.growth=before; $('grErr').textContent='Could not save that change.'; return; } idbDel(e.id); delete photoCache[e.id]; renderGrow(); renderDetail(); });
+    rm.addEventListener('click',()=>{ if(rm.dataset.armed!=='1'){ rm.dataset.armed='1'; rm.textContent='Tap again'; return; } const before=p.growth; p.growth=p.growth.filter(x=>x!==e); if(!save()){ p.growth=before; $('grErr').textContent='Could not save that change.'; return; } idbDel(e.id); delete photoCache[e.id]; photoGone(e.id); renderGrow(); renderDetail(); });
     info.appendChild(head); info.appendChild(note); info.appendChild(rm); li.appendChild(ph); li.appendChild(info); ul.appendChild(li);
   });
 }
@@ -1456,6 +1511,214 @@ $('grFile').addEventListener('change', ()=>{
   img.src=url;
 });
 
+// ---------- Sharing: two phones, one set of plants ----------
+// The shared copy lives behind one small function. No login: the long code in the link is the key.
+// Every change is stamped with the time it was made; the newer change to a plant wins, and waterings are never dropped.
+const SYNC_URL='https://jsfcdolrkbvefsehulmn.supabase.co/functions/v1/wms-sync';
+const SYNC_OK=/(^|\.)github\.io$|^localhost$|^127\.0\.0\.1$/.test(location.hostname); // the home-screen app; other copies stay single-phone
+const SKEY='plantwater.sync.v1';
+const HOUSE_RE=/^[a-z2-7]{26}$/;
+let sync={ house:null, name:'', rev:0, meta:{}, up:{} }; // meta[id] = { m: time of the last change, d: still to send, del: removed }
+let snap={}, syncBusy=false, syncAgain=false, syncTimer=null, syncState='off', syncAt=0, linkCode=null, linkBad=false, linkOther=false, joinArmed='';
+
+function loadSync(){ try{ const s=JSON.parse(localStorage.getItem(SKEY)||'null'); if(s && typeof s==='object' && HOUSE_RE.test(s.house||'')){ sync=Object.assign(sync,s); if(!sync.meta||typeof sync.meta!=='object') sync.meta={}; if(!sync.up||typeof sync.up!=='object') sync.up={}; if(typeof sync.name!=='string') sync.name=''; if(!Number.isInteger(sync.rev)) sync.rev=0; } }catch(e){} }
+function saveSync(){ try{ if(sync.house) localStorage.setItem(SKEY, JSON.stringify(sync)); else localStorage.removeItem(SKEY); }catch(e){} }
+const byOther = n => (typeof n==='string' && n && n!==sync.name) ? ' by '+esc(n) : '';
+function shareForm(p){ const q=Object.assign({},p); delete q.pending; if(Array.isArray(q.growth)) q.growth=q.growth.map(g=>{ const h=Object.assign({},g); delete h.data; return h; }); return q; }
+function sharedNow(){ const o={}; livePlants().forEach(p=>{ o[p.id]=JSON.stringify(shareForm(p)); }); o['@rooms']=JSON.stringify({ rooms:state.rooms, roomsV:state.roomsV }); o['@season']=JSON.stringify({ season:state.season||'normal' }); return o; }
+const stamp = id => Math.max(Date.now(), ((sync.meta[id]&&sync.meta[id].m)||0)+1);
+// Called on every save: anything that differs from the last look is marked to send.
+function track(){
+  const cur=sharedNow(); let changed=false;
+  for(const id in cur){ if(snap[id]!==cur[id]){ sync.meta[id]={ m:stamp(id), d:1 }; changed=true; } }
+  for(const id in snap){ if(!(id in cur)){ sync.meta[id]={ m:stamp(id), d:1, del:1 }; changed=true; } }
+  snap=cur; if(changed){ saveSync(); queueSync(500); }
+}
+function queueSync(ms){ clearTimeout(syncTimer); syncTimer=setTimeout(doSync, ms); }
+async function api(body){
+  const ctl=new AbortController(); const t=setTimeout(()=>ctl.abort(), 25000);
+  try{ const r=await fetch(SYNC_URL,{ method:'POST', headers:{'content-type':'application/json'}, body:JSON.stringify(body), signal:ctl.signal, cache:'no-store' }); const j=await r.json(); if(!j || typeof j!=='object') throw new Error('bad reply'); return j; }
+  finally{ clearTimeout(t); }
+}
+const dayOk = s => typeof s==='string' && /^\d{4}-\d{2}-\d{2}$/.test(s);
+const later = (a,b) => (dayOk(a) && (!dayOk(b) || a>b));
+// One item from the shared copy lands on this phone. mine = this phone changed the same thing and lost the race.
+function applyItem(it, mine){
+  if(!it || typeof it.id!=='string' || !Number.isInteger(it.m)) return;
+  if(it.id==='@rooms'){ const d=it.data; if(d && !checkBackup({ plants:[], rooms:d.rooms }) && d.rooms){ state.rooms=d.rooms; state.roomsV=d.roomsV||2; Object.keys(state.rooms).forEach(f=>state.rooms[f].forEach(r=>{ if(!r.light) r.light='medium'; })); sync.meta[it.id]={ m:it.m }; } return; }
+  if(it.id==='@season'){ const d=it.data; if(d && Object.prototype.hasOwnProperty.call(SEASON_F, d.season)){ state.season=d.season; sync.meta[it.id]={ m:it.m }; } return; }
+  if(it.id.charAt(0)==='@') return;
+  const i=state.plants.findIndex(p=>p.id===it.id); const local=i>=0?state.plants[i]:null;
+  if(it.del){ if(local){ (local.growth||[]).forEach(g=>{ idbDel(g.id); delete photoCache[g.id]; delete sync.up[g.id]; }); state.plants.splice(i,1); } sync.meta[it.id]={ m:it.m, del:1 }; return; }
+  const q=it.data;
+  if(!q || q.id!==it.id || checkBackup({ plants:[q] })) return; // a damaged plant is left out, never shown
+  if(q.lastBy!=null && (typeof q.lastBy!=='string' || q.lastBy.length>20)) delete q.lastBy;
+  delete q.pending; if(!q.light) q.light='medium'; if(!q.pot) q.pot='medium'; if(!Array.isArray(q.log)) q.log=[];
+  let merged=false;
+  if(mine && local && !local.pending){
+    // Keep what this phone did: its waterings, feeds, mists and new growth photos join the newer copy.
+    const days=Array.from(new Set(q.log.concat(local.log||[]))).filter(dayOk).sort().reverse().slice(0,20);
+    if(days.join()!==q.log.join()){ q.log=days; merged=true; }
+    if(later(local.last,q.last)){ q.last=local.last; q.snooze=null; if(local.lastBy) q.lastBy=local.lastBy; else delete q.lastBy; merged=true; }
+    ['fert','mist'].forEach(k=>{ if(q[k] && local[k] && later(local[k].last,q[k].last)){ q[k].last=local[k].last; if(local[k].by) q[k].by=local[k].by; else delete q[k].by; merged=true; } });
+    const have={}; (q.growth||[]).forEach(g=>{ have[g.id]=1; });
+    const extra=(local.growth||[]).filter(g=>!have[g.id] && photoCache[g.id]);
+    if(extra.length){ q.growth=(q.growth||[]).concat(extra.map(g=>Object.assign({},g))).sort((a,b)=>a.date<b.date?1:a.date>b.date?-1:0); merged=true; }
+  }
+  if(local){
+    const keep={}; (q.growth||[]).forEach(g=>{ keep[g.id]=1; });
+    (local.growth||[]).forEach(g=>{ if(!keep[g.id]){ idbDel(g.id); delete photoCache[g.id]; delete sync.up[g.id]; } else if(g.data){ const h=q.growth.find(x=>x.id===g.id); if(h) h.data=g.data; } });
+    Object.keys(local).forEach(k=>{ delete local[k]; }); Object.assign(local,q); // same object, so an open card keeps pointing at the right plant
+  } else state.plants.push(q);
+  sync.meta[it.id] = merged ? { m:Math.max(Date.now(), it.m+1), d:1 } : { m:it.m };
+}
+function applyItems(items){
+  (items||[]).forEach(it=>{ const k=sync.meta[it.id]; if(k && k.d && k.m>it.m) return; applyItem(it, !!(k && k.d && !k.del)); });
+  ensureSpots();
+  if(!state.plants.some(p=>p.id===state.sel && !p.pending)) state.sel=null;
+  snap=sharedNow(); saveLocal();
+}
+const editingNow = () => !!document.querySelector('.sheet.open:not(#shareSheet)') || editMode;
+async function doSync(){
+  if(!sync.house || !SYNC_OK) return;
+  if(syncBusy){ syncAgain=true; return; }
+  if(editingNow()){ queueSync(3000); return; } // never change a plant under an open form
+  syncBusy=true; syncAgain=false; clearTimeout(syncTimer);
+  const house=sync.house;
+  try{
+    const sent={}, changes=[];
+    for(const id in sync.meta){ const k=sync.meta[id]; if(!k.d) continue;
+      if(k.del){ sent[id]=k.m; changes.push({ id, m:k.m, by:sync.name, del:true }); }
+      else if(snap[id]){ sent[id]=k.m; changes.push({ id, m:k.m, by:sync.name, data:JSON.parse(snap[id]) }); }
+      else delete k.d;
+    }
+    const r=await api({ op:'sync', house, since:sync.rev, changes });
+    if(sync.house!==house) return;
+    if(!r.ok){ syncState = r.error==='no_house' ? 'gone' : r.error==='clock_ahead' ? 'clock' : 'trouble'; return; }
+    if(editingNow()){ syncAgain=true; return; } // a form opened while we were away: leave everything and ask again after
+    const incoming={}; (r.items||[]).forEach(it=>{ incoming[it.id]=1; });
+    for(const id in sent){ const k=sync.meta[id]; if(k && k.d && k.m===sent[id] && !incoming[id]) delete k.d; }
+    const had=(r.items||[]).length>0;
+    if(had) applyItems(r.items);
+    if(Number.isInteger(r.rev)) sync.rev=r.rev;
+    syncState='ok'; syncAt=Date.now(); saveSync();
+    if(had) renderAll();
+    await syncPhotos(house);
+    if(Object.keys(sync.meta).some(id=>sync.meta[id].d)) syncAgain=true;
+  }catch(e){ if(sync.house===house) syncState='offline'; }
+  finally{
+    syncBusy=false; renderShare();
+    if(sync.house){ if(syncAgain) queueSync(editingNow()?3000:400); else if(syncState==='offline') queueSync(30000); }
+  }
+}
+// Growth photos travel on their own, a few at a time, after the plant list.
+async function syncPhotos(house){
+  if(!photosReady) return;
+  const ids=[]; livePlants().forEach(p=>(p.growth||[]).forEach(g=>ids.push(g.id)));
+  const live={}; ids.forEach(id=>{ live[id]=1; }); Object.keys(sync.up).forEach(id=>{ if(!live[id]) delete sync.up[id]; });
+  const up=ids.filter(id=>photoCache[id] && !sync.up[id]);
+  for(const id of up.slice(0,6)){ const r=await api({ op:'photo_put', house, id, data:photoCache[id] }); if(sync.house!==house) return; if(r.ok || r.error==='bad_photo' || r.error==='photo_too_big') sync.up[id]=1; else break; }
+  const need=ids.filter(id=>!photoCache[id]).slice(0,6); let got=0;
+  if(need.length){ const r=await api({ op:'photo_get', house, ids:need }); if(sync.house!==house) return;
+    if(r.ok && r.photos) for(const id of need){ const d=r.photos[id]; if(typeof d==='string' && d.startsWith('data:image/') && !/["'\\\s()]/.test(d)){ photoCache[id]=d; sync.up[id]=1; await idbPut(id,d); got++; } } }
+  saveSync();
+  if(got){ if(growId) renderGrow(); renderDetail(); }
+  if(up.length>6 || (need.length && got===need.length && ids.some(id=>!photoCache[id]))) syncAgain=true;
+}
+function photoGone(id){ if(!sync.house) return; delete sync.up[id]; saveSync(); api({ op:'photo_del', house:sync.house, id }).catch(()=>{}); }
+
+// ---------- Sharing screen ----------
+const shareLink = () => location.origin+location.pathname+'?h='+sync.house;
+const ownPlants = () => livePlants().filter(p=>!p.example).length;
+function newCode(){ const A='abcdefghijklmnopqrstuvwxyz234567'; const b=new Uint8Array(26); crypto.getRandomValues(b); let s=''; b.forEach(v=>{ s+=A[v&31]; }); return s; }
+function readCode(raw){ const t=String(raw).trim(); if(HOUSE_RE.test(t)) return t; const m=/[?&#]h=([a-z2-7]+)(?:[&#]|$)/.exec(t); return (m && HOUSE_RE.test(m[1])) ? m[1] : null; }
+function renderShare(){
+  if(!SYNC_OK) return;
+  const on=!!sync.house; const t = syncAt ? new Date(syncAt).toLocaleTimeString(undefined,{ hour:'numeric', minute:'2-digit', hour12:true }) : '';
+  const status = !on ? 'Off. Only this phone has these plants.'
+    : syncState==='gone' ? 'The shared plants are no longer there. Tap Stop sharing on this phone, then start again.'
+    : syncState==='clock' ? 'The date on this phone looks wrong, so changes are not being shared. Check the date in the iPhone settings.'
+    : syncState==='trouble' ? 'Something went wrong sharing the last change. It is saved on this phone and will be tried again.'
+    : syncState==='offline' ? 'Cannot reach the shared plants right now. Changes are saved on this phone and will be shared when it is back online.'
+    : t ? 'In sync. Last checked at '+t+'.' : 'Checking the shared plants.';
+  $('shareBtn').textContent = on ? 'Sharing is on' : 'Share with your household';
+  $('shareMsg').textContent = (on && linkOther) ? 'This link is for different shared plants than the ones on this phone. To switch, stop sharing here first, then open the link again.' : on ? status : 'Two phones can keep the same plants and see who watered.';
+  $('saveNote').textContent = on ? 'Saved on this phone and shared with your household. Changes show on the other phone when it opens the app.' : 'Everything saves on this phone. Use Backup now and then.';
+  $('shOff').hidden=on; $('shOn').hidden=!on;
+  $('shCodeLabel').textContent = linkCode ? 'The link you were sent' : 'Or join with a link someone sent you'; $('shStart').hidden=!!linkCode; $('shJoin').className = linkCode ? 'btn primary' : 'btn secondary'; // opened from a link: Join is the one thing to do
+  $('shStatus').textContent=status;
+  if(on) $('shLink').value=shareLink();
+  const own=ownPlants();
+  $('shIntro').textContent = on ? 'These plants are shared. A change on one phone shows on the other when it opens the app.'
+    : linkBad ? 'That sharing link is damaged. Ask for it to be sent again.'
+    : linkCode ? 'You were sent a link to shared plants. Type your name and tap Join.'
+    : 'Share these plants with one more phone, so you both see what was watered and when.';
+  $('shJoinNote').textContent = own ? 'Joining replaces the '+own+(own===1?' plant':' plants')+' on this phone with the shared ones.' : 'Joining shows the shared plants on this phone.';
+}
+function openShare(){ $('shErr').textContent=''; $('shName').value=sync.name||$('shName').value; joinArmed=''; $('shJoin').textContent='Join'; stopArmed=false; $('shStop').textContent='Stop sharing on this phone'; renderShare(); $('shareSheet').classList.add('open'); $('shareSheet').querySelector('.panel').scrollTop=0; }
+function closeShare(){ $('shareSheet').classList.remove('open'); }
+function shareName(){ const n=$('shName').value.trim(); if(!n){ $('shErr').textContent='Type your first name first.'; return null; } if(n.length>20){ $('shErr').textContent='That name is too long. Use 20 letters or fewer.'; return null; } return n; }
+const shareFail = e => (e && e.error==='full') ? 'Sharing is full right now. Tell Jake.' : (e && e.error==='no_house') ? 'That link does not match any shared plants. Ask for it to be sent again.' : 'Could not reach the shared plants. Check the connection and try again.';
+let shareWorking=false, stopArmed=false;
+async function shareStart(){
+  if(shareWorking) return; const name=shareName(); if(!name) return;
+  shareWorking=true; $('shErr').textContent='Setting up sharing.';
+  try{
+    const code=newCode(); const r=await api({ op:'create', house:code }); if(!r.ok) throw r;
+    sync={ house:code, name, rev:0, meta:{}, up:{} }; snap={}; syncState='ok'; syncAt=0;
+    track(); saveSync(); $('shErr').textContent=''; renderShare(); queueSync(0);
+  }catch(e){ $('shErr').textContent=shareFail(e); }
+  finally{ shareWorking=false; }
+}
+async function shareJoin(){
+  if(shareWorking) return; const name=shareName(); if(!name) return;
+  const raw=$('shCode').value; const code=readCode(raw);
+  if(!code){ joinArmed=''; $('shJoin').textContent='Join'; $('shErr').textContent = raw.trim() ? 'That is not a sharing link from this app. Nothing was changed.' : 'Paste the link first.'; return; }
+  const own=ownPlants();
+  if(own && joinArmed!==code){ joinArmed=code; $('shJoin').textContent='Tap again to join'; $('shErr').textContent='This replaces the '+own+(own===1?' plant':' plants')+' on this phone with the shared ones.'; return; }
+  shareWorking=true; $('shErr').textContent='Joining.';
+  try{
+    const r=await api({ op:'sync', house:code, since:0, changes:[] }); if(!r.ok) throw r;
+    state.plants.forEach(p=>(p.growth||[]).forEach(g=>{ idbDel(g.id); delete photoCache[g.id]; }));
+    state.plants=[]; state.sel=null;
+    sync={ house:code, name, rev:0, meta:{}, up:{} }; snap={};
+    applyItems(r.items); sync.rev=Number.isInteger(r.rev)?r.rev:0; syncState='ok'; syncAt=Date.now(); saveSync();
+    const first=livePlants().filter(p=>p.floor===state.floor).sort((a,b)=>status(a).left-status(b).left)[0]; state.sel=first?first.id:null; saveLocal();
+    linkCode=null; joinArmed=''; $('shJoin').textContent='Join'; $('shCode').value=''; $('shErr').textContent=''; renderAll(); renderShare(); queueSync(0);
+  }catch(e){ $('shErr').textContent=shareFail(e)+' Nothing was changed.'; }
+  finally{ shareWorking=false; }
+}
+function shareStop(){
+  if(!stopArmed){ stopArmed=true; $('shStop').textContent='Tap again to stop sharing'; $('shErr').textContent='The plants stay on this phone. It stops getting changes from the other phone.'; return; }
+  stopArmed=false; clearTimeout(syncTimer); sync={ house:null, name:sync.name, rev:0, meta:{}, up:{} }; snap={}; syncState='off'; syncAt=0; saveSync();
+  $('shStop').textContent='Stop sharing on this phone'; $('shErr').textContent=''; renderShare(); renderAll();
+}
+function startSharing(){
+  if(!SYNC_OK) return;
+  $('shareField').hidden=false;
+  $('shareBtn').addEventListener('click', openShare);
+  $('shBack').addEventListener('click', closeShare);
+  $('shareSheet').addEventListener('click', e=>{ if(e.target===$('shareSheet')) closeShare(); });
+  $('shStart').addEventListener('click', shareStart);
+  $('shJoin').addEventListener('click', shareJoin);
+  $('shStop').addEventListener('click', shareStop);
+  $('shCode').addEventListener('input', ()=>{ if(joinArmed){ joinArmed=''; $('shJoin').textContent='Join'; $('shErr').textContent=''; } });
+  $('shName').addEventListener('change', ()=>{ if(!sync.house) return; const n=shareName(); if(n){ sync.name=n; saveSync(); $('shErr').textContent=''; renderAll(); } });
+  $('shCopy').addEventListener('click', async ()=>{ try{ await navigator.clipboard.writeText(shareLink()); $('shLinkMsg').textContent='Copied. Paste it in a text to the other phone.'; }catch(e){ $('shLink').focus(); $('shLink').select(); $('shLinkMsg').textContent='Copy is blocked here. The link is selected above: copy it from there.'; } });
+  $('shSend').addEventListener('click', async ()=>{ if(navigator.share){ try{ await navigator.share({ title:'Water me, Sacky', text:'Our plants. Open this in Safari, then add it to your home screen.', url:shareLink() }); }catch(e){} } else $('shCopy').click(); });
+  document.addEventListener('visibilitychange', ()=>{ if(!document.hidden && sync.house) queueSync(0); });
+  window.addEventListener('pageshow', ()=>{ if(sync.house) queueSync(0); });
+  window.addEventListener('online', ()=>{ if(sync.house) queueSync(0); });
+  setInterval(()=>{ if(sync.house && !document.hidden) doSync(); }, 45000);
+  // Opened from a sharing link: the code rides in the address, so the home-screen copy keeps it.
+  const h=new URLSearchParams(location.search).get('h');
+  if(h!=null){ if(HOUSE_RE.test(h)){ if(h!==sync.house) linkCode=h; } else linkBad=true; }
+  renderShare();
+  if(linkCode){ if(sync.house){ linkOther=true; renderShare(); } else { $('shCode').value=linkCode; openShare(); } }
+  else if(linkBad && !sync.house) openShare();
+  if(sync.house){ syncState='ok'; queueSync(0); }
+}
+
 // ---------- Stay current, and keep the page still behind a sheet ----------
 let shownDay=todayStr();
 function freshen(){ if(todayStr()!==shownDay){ shownDay=todayStr(); renderAll(); } }
@@ -1470,14 +1733,17 @@ let lastW=0; window.addEventListener('resize',()=>{ const w=$('plan').clientWidt
 // ---------- Keep state across a republish ----------
 function snapshot(){ try{ window.claude?.hot?.snapshot?.(()=>state); }catch(e){} }
 function start(hot){
+  loadSync();
   load();
   if(hot && Array.isArray(hot.plants)) { state=Object.assign(state,hot); if(!state.rooms) state.rooms=defaultRooms(); ensureSpots(); }
   state.plants.forEach(p=>(p.growth||[]).forEach(g=>{ if(g.data) photoCache[g.id]=g.data; }));
   // Open with a plant already picked (the one due soonest on this floor), so the card is never empty.
   if(!state.plants.some(p=>p.id===state.sel && !p.pending)){ const first=livePlants().filter(p=>p.floor===state.floor).sort((a,b)=>status(a).left-status(b).left)[0]; state.sel=first?first.id:null; }
+  if(sync.house) snap=sharedNow();
   fillKinds(); renderAll();
   if(!storageWorks()) saveWarn(true);
-  idbOpen().then(d=>{ idb=d; return idbAll(); }).then(()=>{ photosReady=true; if(growId) renderGrow(); });
+  startSharing();
+  idbOpen().then(d=>{ idb=d; return idbAll(); }).then(()=>{ photosReady=true; if(growId) renderGrow(); if(sync.house) queueSync(50); });
 }
 if(window.claude?.hot?.ready) window.claude.hot.ready(start); else start(window.claude?.hot?.data ?? {});
 </script>
